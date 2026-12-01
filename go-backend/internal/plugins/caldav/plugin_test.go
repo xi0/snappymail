@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/xi0/snappymail/go-backend/internal/account"
+	"github.com/xi0/snappymail/go-backend/internal/contacts"
 	"github.com/xi0/snappymail/go-backend/internal/cryptox"
 	"github.com/xi0/snappymail/go-backend/internal/handler"
 	"github.com/xi0/snappymail/go-backend/internal/plugin"
@@ -34,6 +35,13 @@ type testActions struct {
 	main     *account.MainAccount
 	env      *account.Context
 	language string
+
+	// addresses is the address book of ContactAddresses(); the caldav
+	// participant picker asks it for the name/address pairs.
+	addresses []contacts.Address
+	// contactSearch/contactLimit record the last ContactAddresses() call.
+	contactSearch string
+	contactLimit  int
 }
 
 // GetParam is Actions::GetActionParam().
@@ -77,6 +85,14 @@ func (a *testActions) AccountContext() *account.Context { return a.env }
 
 // Language is Actions::GetLanguage().
 func (a *testActions) Language() string { return a.language }
+
+// ContactAddresses is the address book extension the caldav participant picker
+// uses (Actions\Contacts::AddressBookProvider() reduced to name/address pairs).
+func (a *testActions) ContactAddresses(search string, limit int) []contacts.Address {
+	a.contactSearch = search
+	a.contactLimit = limit
+	return a.addresses
+}
 
 // errNoAccount is the "there is no account" failure of the fake actions.
 var errNoAccount = accountError("account undefined")

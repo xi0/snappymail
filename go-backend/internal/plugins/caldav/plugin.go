@@ -7,7 +7,7 @@
 //	step 29  configuration, discovery and the HTTP client  (config.go, client.go, calendars.go)
 //	step 30  calendar collections and event read/create    (ical.go, events.go)
 //	step 31  event update/delete and recurrence            (recurrence.go, events.go)
-//	step 32  invites, attendees and iTIP mail
+//	step 32  invites, attendees and iTIP mail              (invites.go, mail.go)
 //
 // The plugin keeps its own per-account configuration in the CONFIG entry
 // "calendar_sync" of the account storage instead of the CardDAV shared
@@ -78,6 +78,10 @@ type Plugin struct {
 	// which is the value a production binary runs with; the tests point it at
 	// an httptest.Server.
 	HTTP *http.Client
+	// Mail delivers the iTIP messages of DoSendInvitations()/DoRespondToEvent().
+	// A nil value uses the SMTP settings of the account (smtpTransport); the
+	// tests record the messages instead.
+	Mail MailTransport
 }
 
 // Name is AbstractPlugin::Name(): the plugin id, which is also the folder name
@@ -192,7 +196,7 @@ func (p *Plugin) Init(env plugin.Env) {
 
 	// The JSON actions. Step 29 provides the discovery, step 30 the event read
 	// and create plus the calendar collection management; step 31 adds the
-	// event update/delete; the invite actions are added by step 32.
+	// event update/delete; step 32 the invites, participants and iTIP mail.
 	env.AddJSONAction("GetCalendars", func(ctx plugin.ActionContext) (any, error) {
 		return p.doPluginGetCalendars(env, ctx)
 	})
@@ -221,6 +225,28 @@ func (p *Plugin) Init(env plugin.Env) {
 	})
 	env.AddJSONAction("DeleteCalendarEvent", func(ctx plugin.ActionContext) (any, error) {
 		return p.doPluginDeleteCalendarEvent(env, ctx)
+	})
+
+	// Calendar invites received as .ics attachments in mail messages.
+	env.AddJSONAction("ImportCalendarEvent", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginImportCalendarEvent(env, ctx)
+	})
+	env.AddJSONAction("RespondToEvent", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginRespondToEvent(env, ctx)
+	})
+	env.AddJSONAction("RemoveCalendarEvent", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginRemoveCalendarEvent(env, ctx)
+	})
+
+	// Participants (attendees), invitations and responses.
+	env.AddJSONAction("GetContacts", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginGetContacts(env, ctx)
+	})
+	env.AddJSONAction("SendInvitations", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginSendInvitations(env, ctx)
+	})
+	env.AddJSONAction("ProcessEventReply", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginProcessEventReply(env, ctx)
 	})
 
 	// meeting.js and openstreetmap.js must load first: they expose

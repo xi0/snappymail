@@ -8,6 +8,9 @@ package handler
 // nil provider reports every account as having no address book, which matches
 // an installation with contacts.enable = false.
 //
+// ContactAddresses() below is the same provider reduced to the name/address
+// pairs the caldav plugin's participant picker (step 32) consumes.
+//
 // The CardDAV synchronisation is not ported (the DAV client / Sabre\* is out of
 // scope per SPEC.md). DoContactsSync and DoTestContactsSyncData therefore report
 // ContactsSyncError (140) exactly like PHP does when no DAV client is available,
@@ -19,6 +22,7 @@ import (
 
 	"github.com/xi0/snappymail/go-backend/internal/account"
 	"github.com/xi0/snappymail/go-backend/internal/appctx"
+	"github.com/xi0/snappymail/go-backend/internal/contacts"
 )
 
 // AddressBook is the Actions\Contacts::AddressBookProvider() surface the contact
@@ -55,6 +59,36 @@ func (c *Context) addressBook() AddressBook {
 		return nil
 	}
 	return c.dispatcher.contacts
+}
+
+// ContactAddresses is Actions\Contacts::AddressBookProvider() reduced to the
+// name/address pairs a plugin needs (the caldav participant picker):
+// Providers\AddressBook::GetContacts() with every contact's FN/N and EMAIL.
+//
+// A nil or inactive provider yields nil, which is what contacts.enable = false
+// amounts to for the caller.
+func (c *Context) ContactAddresses(search string, limit int) []contacts.Address {
+	if nil == c {
+		return nil
+	}
+
+	resolved, err := c.Account(false)
+	if nil != err || nil == resolved {
+		return nil
+	}
+
+	provider := c.addressBook()
+	if nil == provider || !provider.IsActive(resolved) {
+		return nil
+	}
+
+	list, _ := provider.GetContacts(resolved, 0, limit, search)
+
+	result := []contacts.Address{}
+	for _, document := range list {
+		result = append(result, contacts.Addresses(document)...)
+	}
+	return result
 }
 
 // doContacts is Actions\Contacts::DoContacts().

@@ -6,6 +6,8 @@ package caldav
 import (
 	"crypto/md5"
 	"crypto/rand"
+	"crypto/sha1"
+	"encoding/binary"
 	"encoding/hex"
 	"fmt"
 	"strconv"
@@ -208,4 +210,73 @@ func trimmedLine(line string) string { return strings.TrimRight(line, phpTrimCut
 func phpUniqid(prefix string) string {
 	now := time.Now()
 	return fmt.Sprintf("%s%08x%05x", prefix, now.Unix(), now.Nanosecond()/1000)
+}
+
+// phpUniqidEntropy is PHP's uniqid($sPrefix, true): the more_entropy form of
+// phpUniqid() with a "." and eight extra decimal digits appended. PHP derives
+// those digits from its LCG; the value is opaque to every consumer (it only has
+// to be unique), so Go uses random bytes instead.
+func phpUniqidEntropy(prefix string) string {
+	var buffer [4]byte
+	digits := "00000000"
+	if _, err := rand.Read(buffer[:]); nil == err {
+		digits = fmt.Sprintf("%08d", binary.BigEndian.Uint32(buffer[:])%100000000)
+	}
+	return phpUniqid(prefix) + "." + digits
+}
+
+// phpInt is PHP's (int) cast for the values a decoded JSON document, an account
+// model or a plugin setting holds.
+func phpInt(value any) int {
+	switch typed := value.(type) {
+	case nil:
+		return 0
+	case int:
+		return typed
+	case int64:
+		return int(typed)
+	case float64:
+		return int(typed)
+	case bool:
+		if typed {
+			return 1
+		}
+		return 0
+	case string:
+		return leadingIntValue(typed)
+	}
+	return 0
+}
+
+// leadingIntValue is PHP's intval() for a string: the leading decimal number.
+func leadingIntValue(value string) int {
+	value = strings.TrimSpace(value)
+
+	end := 0
+	if 0 < len(value) && ('+' == value[0] || '-' == value[0]) {
+		end = 1
+	}
+	start := end
+	for end < len(value) && '0' <= value[end] && '9' >= value[end] {
+		end++
+	}
+	if end == start {
+		return 0
+	}
+
+	number, err := strconv.Atoi(value[:end])
+	if nil != err {
+		return 0
+	}
+	return number
+}
+
+// sha1Rand is MailSo\Base\Utils::Sha1Rand(): sha1($sAdditionalSalt . random_bytes(16)).
+func sha1Rand(additionalSalt string) string {
+	buffer := make([]byte, 16)
+	if _, err := rand.Read(buffer); nil != err {
+		return md5Hex(additionalSalt)
+	}
+	sum := sha1.Sum(append([]byte(additionalSalt), buffer...))
+	return hex.EncodeToString(sum[:])
 }
