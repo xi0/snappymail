@@ -6,7 +6,7 @@
 //
 //	step 29  configuration, discovery and the HTTP client  (config.go, client.go, calendars.go)
 //	step 30  calendar collections and event read/create    (ical.go, events.go)
-//	step 31  event update/delete and recurrence
+//	step 31  event update/delete and recurrence            (recurrence.go, events.go)
 //	step 32  invites, attendees and iTIP mail
 //
 // The plugin keeps its own per-account configuration in the CONFIG entry
@@ -191,8 +191,8 @@ func (p *Plugin) Init(env plugin.Env) {
 	})
 
 	// The JSON actions. Step 29 provides the discovery, step 30 the event read
-	// and create plus the calendar collection management; the update/delete and
-	// invite actions are added by steps 31–32.
+	// and create plus the calendar collection management; step 31 adds the
+	// event update/delete; the invite actions are added by step 32.
 	env.AddJSONAction("GetCalendars", func(ctx plugin.ActionContext) (any, error) {
 		return p.doPluginGetCalendars(env, ctx)
 	})
@@ -214,6 +214,13 @@ func (p *Plugin) Init(env plugin.Env) {
 	})
 	env.AddJSONAction("CreateCalendarEvent", func(ctx plugin.ActionContext) (any, error) {
 		return p.doPluginCreateCalendarEvent(env, ctx)
+	})
+	// Editing one occurrence or the whole series, and deleting an event.
+	env.AddJSONAction("UpdateCalendarEvent", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginUpdateCalendarEvent(env, ctx)
+	})
+	env.AddJSONAction("DeleteCalendarEvent", func(ctx plugin.ActionContext) (any, error) {
+		return p.doPluginDeleteCalendarEvent(env, ctx)
 	})
 
 	// meeting.js and openstreetmap.js must load first: they expose

@@ -182,6 +182,25 @@ func phpStrtok(text, delimiters string) string {
 	return text
 }
 
+// phpTrim is PHP's trim($sText) with the default charlist. It is not
+// strings.TrimSpace: PHP does not trim the Unicode whitespace (a non-breaking
+// space survives, for instance).
+func phpTrim(text string) string { return strings.Trim(text, phpTrimCutset) }
+
+// hasPrefixFold is the "0 === stripos($sText, $sPrefix)" test.
+func hasPrefixFold(text, prefix string) bool {
+	return len(prefix) <= len(text) && strings.EqualFold(text[:len(prefix)], prefix)
+}
+
+// containsFold is the "false !== stripos($sText, $sNeedle)" test.
+func containsFold(text, needle string) bool {
+	return strings.Contains(strings.ToLower(text), strings.ToLower(needle))
+}
+
+// trimmedLine is rtrim($sLine) with PHP's default charlist, applied to the lines
+// of an unfolded iCalendar text.
+func trimmedLine(line string) string { return strings.TrimRight(line, phpTrimCutset) }
+
 // phpUniqid is PHP's uniqid($sPrefix): the prefix plus the current seconds (8
 // hex digits) and microseconds (5 hex digits), i.e. the 13 hex characters of
 // "event-63f1a2b4c5d6e7". The shape is part of the stored resources (the UID of

@@ -85,7 +85,9 @@ var icalParticipantParts = map[string]bool{
 // icalDateTimeLayouts are the layouts icalDateTime() accepts. The frontend sends
 // Date#toISOString() ("2006-01-02T15:04:05.000Z") or a date-only string from the
 // pickers; the iCalendar basic forms are accepted as well because a client may
-// send them back unchanged.
+// send them back unchanged, and "20060102" is there because PHP's DateTime reads
+// an ISO 8601 basic date ("20251113") as a date too — a client supplied
+// RDATE/EXDATE list may contain one.
 var icalDateTimeLayouts = []string{
 	time.RFC3339Nano,
 	"2006-01-02T15:04:05",
@@ -95,6 +97,7 @@ var icalDateTimeLayouts = []string{
 	"2006-01-02",
 	"20060102T150405Z",
 	"20060102T150405",
+	"20060102",
 }
 
 // attendee is one participant: the {email,name,partstat} triple of

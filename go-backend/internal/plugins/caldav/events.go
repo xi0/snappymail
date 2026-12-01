@@ -1,9 +1,11 @@
 package caldav
 
-// Reading and creating calendar events: the port of CaldavPlugin::
-// DoGetCalendarEvents() and DoCreateCalendarEvent() (plugins/caldav/index.php
-// lines 930–1330) plus parseCalDAVResponse(), the multistatus reader of a
-// calendar-query REPORT.
+// Reading, creating, updating and deleting calendar events: the port of
+// CaldavPlugin::DoGetCalendarEvents() and DoCreateCalendarEvent()
+// (plugins/caldav/index.php lines 930–1330), of DoUpdateCalendarEvent() and
+// DoDeleteCalendarEvent() (lines 1330–1700, which build on the recurrence
+// helpers of recurrence.go), plus parseCalDAVResponse(), the multistatus reader
+// of a calendar-query REPORT.
 //
 // The event JSON is consumed by calendar-dialog.js, which groups the VEVENTs that
 // share one href (a recurring resource yields the master plus its
@@ -345,3 +347,192 @@ func parseCalDAVResponse(document string) []any {
 
 	return events
 }
+
+/* --------------------------------------------------- update and delete */
+
+// doPluginUpdateCalendarEvent is CaldavPlugin::DoUpdateCalendarEvent(): edit an
+// existing event resource.
+//
+// The current resource is fetched first, so recurrence rules, per-occurrence
+// overrides and any property the plugin does not understand survive the update:
+//
+//   - Mode = "occurrence" (or a RecurrenceId) upserts a RECURRENCE-ID override;
+//   - otherwise the master VEVENT of the stored series is rewritten in place;
+//   - without a stored resource a fresh VCALENDAR/VEVENT is built.
+//
+// The order of the early returns is PHP's (parameters before the crypt key),
+// because that decides which error a malformed request reports.
+func (p *Plugin) doPluginUpdateCalendarEvent(env plugin.Env, ctx plugin.ActionContext) (any, error) {
+	respond := func(result map[string]any) (any, error) {
+		return ctx.DefaultResponse(result, nil), nil
+	}
+
+	fail := func(message string) (any, error) {
+		return respond(map[string]any{"success": false, "error": message})
+	}
+
+	request := requestFromActions(ctx)
+	if nil == request || nil == request.current {
+		return fail(msg(env, request, "ERROR_NOT_LOGGED_IN", nil, "Not logged in"))
+	}
+
+	config := calendarConfigFor(env, request)
+	if nil == config {
+		return fail(msg(env, request, "ERROR_NOT_CONFIGURED", nil, "Calendar not configured"))
+	}
+
+	eventID := phpString(ctx.GetParam("EventId", ""))
+	calendarID := phpString(ctx.GetParam("CalendarId", defaultCalendarID))
+	title := phpString(ctx.GetParam("Title", ""))
+	start := phpString(ctx.GetParam("Start", ""))
+	end := phpString(ctx.GetParam("End", ""))
+	allDay := !phpEmpty(ctx.GetParam("AllDay", false))
+	description := phpString(ctx.GetParam("Description", ""))
+	location := phpString(ctx.GetParam("Location", ""))
+	eventURLParam := phpString(ctx.GetParam("EventUrl", ""))
+	rrule := phpTrim(phpString(ctx.GetParam("Rrule", "")))
+	exdate := phpString(ctx.GetParam("Exdate", ""))
+	rdate := phpString(ctx.GetParam("Rdate", ""))
+	mode := strings.ToLower(phpTrim(phpString(ctx.GetParam("Mode", ""))))
+	recurrenceID := phpTrim(phpString(ctx.GetParam("RecurrenceId", "")))
+	attendees := readAttendeesParam(ctx)
+
+	if phpEmpty(eventID) || phpEmpty(title) {
+		return fail(msg(env, request, "ERROR_EVENT_ID_TITLE_REQUIRED", nil, "Event ID and title required"))
+	}
+
+	startFormatted, endFormatted, err := updateEventDateValues(start, end, allDay)
+	if nil != err {
+		return fail(err.Error())
+	}
+
+	fields := eventFields{
+		Summary:     title,
+		Start:       startFormatted,
+		End:         endFormatted,
+		AllDay:      allDay,
+		Description: description,
+		Location:    location,
+		Rrule:       rrule,
+		Exdate:      exdate,
+		Rdate:       rdate,
+		Attendees:   attendees,
+		Organizer:   attendee{Email: config.User, Name: accountName(request)},
+	}
+
+	// The password is sealed with the MAIN account's crypt key, so that account
+	// must be resolvable.
+	if nil == request.main {
+		return fail(msg(env, request, "ERROR_NO_ENCRYPTION_KEY", nil, "Cannot access encryption key"))
+	}
+
+	password, usable, err := decryptedPassword(request, config)
+	if nil != err {
+		return fail(err.Error())
+	}
+	if !usable {
+		return fail(msg(env, request, "ERROR_NO_ENCRYPTION_KEY", nil, "Cannot access encryption key"))
+	}
+
+	// Reuse the server reported resource URL when available.
+	eventURL := resolveEventUrl(config, eventURLParam)
+	if "" == eventURL {
+		eventURL = calendarUrl(config, calendarID) + "/" + rawURLEncode(eventID) + ".ics"
+	}
+
+	// Fetch the current resource so recurrence rules, overrides and any
+	// properties the plugin does not understand survive the update.
+	existing := ""
+	if current := p.makeCalDAVRequest(eventURL, "GET", config.User, password, ""); 200 == current.Code && !phpEmpty(current.Body) {
+		existing = current.Body
+	}
+
+	occurrence := "occurrence" == mode || "" != recurrenceID
+
+	var ics string
+	switch {
+	case occurrence:
+		// Edit a single occurrence of a recurring series (RECURRENCE-ID override).
+		ics = buildOccurrenceOverrideIcs(existing, eventID, recurrenceID, fields)
+	case "" != existing && containsFold(existing, "BEGIN:VEVENT"):
+		// Edit the whole series in place (keeps RRULE/EXDATE and overrides).
+		ics = updateSeriesIcs(existing, fields)
+	default:
+		ics = buildNewEventIcs(eventID, fields)
+	}
+
+	result := p.makeCalDAVRequest(
+		eventURL,
+		"PUT",
+		config.User,
+		password,
+		ics,
+		"Content-Type: text/calendar; charset=utf-8",
+	)
+
+	if 201 == result.Code || 204 == result.Code {
+		return respond(map[string]any{"success": true})
+	}
+
+	return fail(caldavError(env, request, result.Code))
+}
+
+// doPluginDeleteCalendarEvent is CaldavPlugin::DoDeleteCalendarEvent(): delete a
+// whole event resource (every occurrence of a series).
+//
+// Only 200 and 204 are a success here, unlike DoDeleteCalendar: PHP does not
+// accept a 404 for an event (the frontend reports the failure to the user).
+func (p *Plugin) doPluginDeleteCalendarEvent(env plugin.Env, ctx plugin.ActionContext) (any, error) {
+	respond := func(result map[string]any) (any, error) {
+		return ctx.DefaultResponse(result, nil), nil
+	}
+
+	fail := func(message string) (any, error) {
+		return respond(map[string]any{"success": false, "error": message})
+	}
+
+	request := requestFromActions(ctx)
+	if nil == request || nil == request.current {
+		return fail(msg(env, request, "ERROR_NOT_LOGGED_IN", nil, "Not logged in"))
+	}
+
+	config := calendarConfigFor(env, request)
+	if nil == config {
+		return fail(msg(env, request, "ERROR_NOT_CONFIGURED", nil, "Calendar not configured"))
+	}
+
+	eventID := phpString(ctx.GetParam("EventId", ""))
+	calendarID := phpString(ctx.GetParam("CalendarId", defaultCalendarID))
+	eventURLParam := phpString(ctx.GetParam("EventUrl", ""))
+
+	if phpEmpty(eventID) {
+		return fail(msg(env, request, "ERROR_EVENT_ID_REQUIRED", nil, "Event ID required"))
+	}
+
+	if nil == request.main {
+		return fail(msg(env, request, "ERROR_NO_ENCRYPTION_KEY", nil, "Cannot access encryption key"))
+	}
+
+	password, usable, err := decryptedPassword(request, config)
+	if nil != err {
+		return fail(err.Error())
+	}
+	if !usable {
+		return fail(msg(env, request, "ERROR_NO_ENCRYPTION_KEY", nil, "Cannot access encryption key"))
+	}
+
+	// Prefer the exact server reported resource URL, else derive it from the UID.
+	eventURL := resolveEventUrl(config, eventURLParam)
+	if "" == eventURL {
+		eventURL = calendarUrl(config, calendarID) + "/" + rawURLEncode(eventID) + ".ics"
+	}
+
+	result := p.makeCalDAVRequest(eventURL, "DELETE", config.User, password, "")
+
+	if 204 == result.Code || 200 == result.Code {
+		return respond(map[string]any{"success": true})
+	}
+
+	return fail(caldavError(env, request, result.Code))
+}
+
