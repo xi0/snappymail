@@ -26,6 +26,9 @@ func (a *AppData) Plugins(w http.ResponseWriter, r *http.Request, route *web.Rou
 	cacheKey := ""
 	if !appDebug && a.config().GetBool("cache", "system_data", true) {
 		cacheKey = storage.PluginsJSCacheKey(a.PluginsHash(), a.options.Version) + minify
+		if a.verifyCacheByKey(w, r, cacheKeyMD5(cacheKey)) {
+			return true
+		}
 		if cache := a.options.Cache; nil != cache {
 			if value, ok := cache.Get(cacheKey); ok {
 				result = value
@@ -37,6 +40,12 @@ func (a *AppData) Plugins(w http.ResponseWriter, r *http.Request, route *web.Rou
 		result = a.CompilePluginsJS(admin, "min" == minify)
 		if "" != cacheKey && nil != a.options.Cache {
 			_ = a.options.Cache.Set(cacheKey, result)
+		}
+	}
+
+	if "" != cacheKey {
+		if a.cacheByKey(w, r, cacheKeyMD5(cacheKey)) {
+			return true
 		}
 	}
 

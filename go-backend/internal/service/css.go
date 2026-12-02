@@ -37,6 +37,12 @@ func (a *AppData) Css(w http.ResponseWriter, r *http.Request, route *web.Route) 
 		cacheKey := ""
 		if !appDebug && a.config().GetBool("cache", "system_data", true) {
 			cacheKey = "/CssCache/" + a.PluginsHash() + "/" + theme + "/" + a.options.Version + "/" + minify
+			// ServiceCss() distinguishes the Json and the CSS response in the
+			// ETag key, because both are served from the same cache entry.
+			cssCacheKey := cacheKey + jsonFlag(asJSON)
+			if a.verifyCacheByKey(w, r, cacheKeyMD5(cssCacheKey)) {
+				return true
+			}
 			if cache := a.options.Cache; nil != cache {
 				if value, ok := cache.Get(cacheKey); ok {
 					result = value
@@ -50,6 +56,12 @@ func (a *AppData) Css(w http.ResponseWriter, r *http.Request, route *web.Route) 
 				if "" != cacheKey && nil != a.options.Cache {
 					_ = a.options.Cache.Set(cacheKey, result)
 				}
+			}
+		}
+
+		if "" != cacheKey {
+			if a.cacheByKey(w, r, cacheKeyMD5(cacheKey+jsonFlag(asJSON))) {
+				return true
 			}
 		}
 	}

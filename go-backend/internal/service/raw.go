@@ -145,7 +145,10 @@ func (a *AppData) rawSmart(w http.ResponseWriter, r *http.Request, rawKey string
 	}
 
 	if !isRange {
-		a.verifyCacheByKey(w, rawKey)
+		if a.verifyCacheByKey(w, r, rawKey) {
+			// A matching If-None-Match already answered the request.
+			return true
+		}
 	}
 
 	mimeIndex, err := a.validatePartID(phpString(values["mimeIndex"]))
@@ -172,7 +175,7 @@ func (a *AppData) rawSmart(w http.ResponseWriter, r *http.Request, rawKey string
 
 	return a.options.MessageStreamer.MessageMimeStream(
 		func(reader io.ReadSeeker, contentType, fileName, streamIndex string) {
-			a.rawStream(w, reader, contentType, fileName, streamIndex,
+			a.rawStream(w, r, rawKey, reader, contentType, fileName, streamIndex,
 				contentTypeIn, fileNameIn, download, thumbnail, isRange, rangeStart, rangeEnd)
 		}, folder, uid, mimeIndex)
 }
@@ -226,14 +229,22 @@ func (a *AppData) rawViewAsPlain(w http.ResponseWriter, r *http.Request, rawKey 
 		return false
 	}
 
-	a.verifyCacheByKey(w, rawKey)
+	if a.verifyCacheByKey(w, r, rawKey) {
+		return true
+	}
 	w.Header().Set("Content-Type", "text/plain")
 
 	return a.options.MessageStreamer.MessageMimeStream(
 		func(reader io.ReadSeeker, _, _, _ string) {
-			if nil != reader {
-				_, _ = io.Copy(w, reader)
+			if nil == reader {
+				return
 			}
+			// Actions\Raw::RawViewAsPlain() caches inside the callback, once the
+			// part was actually found.
+			if a.cacheByKey(w, r, rawKey) {
+				return
+			}
+			_, _ = io.Copy(w, reader)
 		}, folder, uid, mimeIndex)
 }
 
@@ -280,7 +291,9 @@ func (a *AppData) rawContacts(w http.ResponseWriter, r *http.Request, kind strin
 // background image.
 func (a *AppData) rawUserBackground(w http.ResponseWriter, r *http.Request, rawKey string) bool {
 	resolved, _ := accounts(a.session(w, r))
-	a.verifyCacheByKey(w, rawKey)
+	if a.verifyCacheByKey(w, r, rawKey) {
+		return true
+	}
 
 	if nil == resolved || nil == a.options.Storage {
 		return false
@@ -307,6 +320,12 @@ func (a *AppData) rawUserBackground(w http.ResponseWriter, r *http.Request, rawK
 		return false
 	}
 
+	// Actions\Raw::RawUserBackground() calls cacheByKey() once the blob is
+	// known to be servable.
+	if a.cacheByKey(w, r, rawKey) {
+		return true
+	}
+
 	w.Header().Set("Content-Type", blob.ContentType)
 	_, _ = w.Write(decoded)
 
@@ -316,6 +335,8 @@ func (a *AppData) rawUserBackground(w http.ResponseWriter, r *http.Request, rawK
 // rawStream is the callback body of rawSmart() for a message MIME part.
 func (a *AppData) rawStream(
 	w http.ResponseWriter,
+	r *http.Request,
+	rawKey string,
 	reader io.ReadSeeker,
 	contentType, fileName, streamIndex,
 	contentTypeIn, fileNameIn string,
@@ -323,6 +344,12 @@ func (a *AppData) rawStream(
 	rangeStart, rangeEnd string,
 ) {
 	if nil == reader {
+		return
+	}
+
+	// Actions\Raw::rawSmart() caches inside the callback, once the part was
+	// found; a matching If-None-Match stops before any body is written.
+	if a.cacheByKey(w, r, rawKey) {
 		return
 	}
 
@@ -570,16 +597,6 @@ func (a *AppData) decodeRawKey(rawKey string, resolved *account.Account) map[str
 
 	return values
 }
-
-// verifyCacheByKey is Actions::verifyCacheByKey(). The ETag/304 handling is part
-// of step 33, so it is a no-op here.
-func (a *AppData) verifyCacheByKey(_ http.ResponseWriter, _ string) {}
-
-// cacheByKey is Actions::cacheByKey(). Like verifyCacheByKey(), the ETag/Expires
-// handling is part of step 33, so it stays a no-op stub here: the callers set
-// their response cache headers themselves (ServiceProxyExternal) or rely on the
-// pipeline defaults (Lang/Css/Plugins).
-func (a *AppData) cacheByKey(_ string) {}
 
 // thumbnailPNG is Actions\Raw::loadImage() + Image::cropThumbnailImage(): a
 // square PNG thumbnail of box pixels, or ok=false when the image cannot be

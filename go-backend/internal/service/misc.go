@@ -292,15 +292,18 @@ func (a *AppData) ProxyExternal(w http.ResponseWriter, r *http.Request, route *w
 	}
 
 	if a.proxyExternalAllowed(w, r, data) {
-		// Actions::verifyCacheByKey(); the ETag handling is step 33.
-		a.verifyCacheByKey(w, data)
+		// Actions::verifyCacheByKey() runs before the fetch, so a cached image
+		// answers 304 without touching the upstream.
+		if a.verifyCacheByKey(w, r, data) {
+			return true
+		}
 
 		if sURL, ok := proxyURL(data); ok {
 			// PHP sets the header before fetching, so it is present even when
 			// the fetch or the content type check fails.
 			w.Header().Set("X-Content-Location", sURL)
 
-			if a.serveProxiedImage(w, data, sURL) {
+			if a.serveProxiedImage(w, r, data, sURL) {
 				return true
 			}
 		}
@@ -350,7 +353,7 @@ func proxyURL(data string) (string, bool) {
 // On any failure it sets "X-Content-Error" (except for a transport error, which
 // leaves the header off like a null $oResponse in PHP) and reports false so the
 // caller answers 404.
-func (a *AppData) serveProxiedImage(w http.ResponseWriter, data, sURL string) bool {
+func (a *AppData) serveProxiedImage(w http.ResponseWriter, r *http.Request, data, sURL string) bool {
 	tmp, err := os.CreateTemp("", "snappymail-proxy-*")
 	if nil != err {
 		return false
@@ -384,8 +387,11 @@ func (a *AppData) serveProxiedImage(w http.ResponseWriter, data, sURL string) bo
 		return false
 	}
 
-	// Actions::cacheByKey(); the ETag handling is step 33.
-	a.cacheByKey(data)
+	// Actions::cacheByKey(); a matching If-None-Match answers 304 here, before
+	// the Content-Type and the body.
+	if a.cacheByKey(w, r, data) {
+		return true
+	}
 
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Cache-Control", "public")

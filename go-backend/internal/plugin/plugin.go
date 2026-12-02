@@ -341,6 +341,21 @@ type ActionContext interface {
 // the context is passed here so a plugin can read its parameters.
 type JSONAction func(ctx ActionContext) (any, error)
 
+// CSP is the \SnappyMail\HTTP\CSP surface the hook
+// "main.content-security-policy" receives (Api::getCSP() runs the hook with
+// the policy object). *web.CSP satisfies it, so a plugin can add directives
+// without importing internal/web:
+//
+//	AddHook("main.content-security-policy", func(args ...any) {
+//		if csp, ok := args[0].(plugin.CSP); ok { csp.Add("img-src", "https:") }
+//	})
+type CSP interface {
+	// Add is CSP::add(): append a source to a directive.
+	Add(directive, source string)
+	// Get is CSP::get(): the sources of a directive.
+	Get(directive string) []string
+}
+
 // Env is the AbstractPlugin registration surface a plugin receives in Init().
 type Env interface {
 	// AddHook is AbstractPlugin::addHook() (the hook name is lowercased).

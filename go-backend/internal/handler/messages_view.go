@@ -51,9 +51,10 @@ func doMessage(ctx *Context) (any, error) {
 	// unverified (the signature parts themselves are still reported, see
 	// Message::fromFetchResponse()).
 	//
-	// Actions::verifyCacheByKey($oMessage->ETag(...)) and cacheByKey() are the
-	// HTTP 304 handling of step 33 and are no-op stubs, so the ETag is not
-	// needed yet.
+	// Actions::verifyCacheByKey($oMessage->ETag(...)) and cacheByKey() are not
+	// run here: the JSON envelope is written by the dispatcher after the
+	// handler and cannot be aborted mid-action like PHP's exit(). The browser
+	// cache of step 33 is served by the streaming endpoints instead.
 
 	ctx.dispatcher.runHook(hookResultMessage, message)
 

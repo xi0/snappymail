@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 
 	"github.com/xi0/snappymail/go-backend/internal/httpx"
@@ -68,6 +69,7 @@ type Router struct {
 	services   map[string]ServiceFunc
 	parts      PartsFunc
 	pathFilter PathFilter
+	cspHook    CSPHook
 }
 
 // NewRouter builds the request pipeline.
@@ -107,6 +109,12 @@ func (rt *Router) SetPathFilter(filter PathFilter) {
 	rt.pathFilter = filter
 }
 
+// SetCSPHook installs the plugin hook "main.content-security-policy": it runs
+// for every response that carries the CSP, so a plugin can add directives.
+func (rt *Router) SetCSPHook(hook CSPHook) {
+	rt.cspHook = hook
+}
+
 // service resolves a "?/Name" endpoint.
 //
 // PHP dispatches through the "Service<Name>" method name and method_exists() /
@@ -134,6 +142,19 @@ func (rt *Router) Paths() httpx.WebPaths { return rt.paths }
 
 // ServeHTTP runs the request pipeline in the order of Service::RunResult().
 func (rt *Router) ServeHTTP(writer http.ResponseWriter, r *http.Request) {
+	// security.max_sys_getloadavg: Config\Application::Load() refuses to serve
+	// at all when the machine is busy, before the security headers are sent.
+	if load, busy := rt.busy(); busy {
+		writer.Header().Set("Retry-After", strconv.Itoa(busyRetryAfter))
+		writer.Header().Set("Content-Type", "text/html; charset=utf-8")
+		writer.WriteHeader(http.StatusServiceUnavailable)
+		if http.MethodHead != r.Method {
+			_, _ = io.WriteString(writer, "Mailserver too busy ("+
+				httpx.FormatFloat(load)+"). Please try again later.")
+		}
+		return
+	}
+
 	rt.setHeaders(writer, r)
 	rt.logRequest(r)
 
@@ -275,6 +296,27 @@ func (rt *Router) logRequest(r *http.Request) {
 		httpx.Host(r, false, false),
 		httpx.RequestURI(r),
 	)
+}
+
+// busyRetryAfter is the Retry-After value of the security.max_sys_getloadavg
+// guard (RainLoop\Config\Application::Load(): "Retry-After: 120").
+const busyRetryAfter = 120
+
+// busy reports the 1 minute load average when the
+// security.max_sys_getloadavg guard trips. A zero maximum, a missing callback
+// or a platform without a load average keeps the guard off, like PHP without
+// the sys_getloadavg() function.
+func (rt *Router) busy() (float64, bool) {
+	if 0 >= rt.config.MaxSysGetLoadAverage || nil == rt.config.LoadAverage {
+		return 0, false
+	}
+
+	load, ok := rt.config.LoadAverage()
+	if !ok || load <= rt.config.MaxSysGetLoadAverage {
+		return 0, false
+	}
+
+	return load, true
 }
 
 // DefaultIndex is the placeholder index page for routers built without the

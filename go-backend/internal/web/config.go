@@ -64,6 +64,16 @@ type Config struct {
 
 	// Debug is debug.enable: the CSP is sent as report-only.
 	Debug bool
+
+	// MaxSysGetLoadAverage is security.max_sys_getloadavg: when the 1 minute
+	// load average is above it, every request is refused with 503 and
+	// "Retry-After: 120" (the exit() of Config\Application::Load()).
+	MaxSysGetLoadAverage float64
+
+	// LoadAverage reads the 1 minute load average (sys_getloadavg()[0]). A nil
+	// callback (or one that reports false) skips the guard, exactly like a PHP
+	// build without the sys_getloadavg() function.
+	LoadAverage func() (float64, bool)
 }
 
 // DefaultConfig returns the defaults the pipeline needs from

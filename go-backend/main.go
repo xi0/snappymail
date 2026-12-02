@@ -18,6 +18,11 @@
 // JSON actions are wired into the same request pipeline. Step 29 registers the
 // CalDAV plugin (internal/plugins/caldav), whose "GetCalendars" JSON action and
 // "login.success"/"json.after-AccountSwitch" hooks run on that manager.
+// Step 33 adds the hardening surface: the "main.content-security-policy" plugin
+// hook with nonce injection, the real ETag/304 handling of Css/Lang/Plugins/Raw/
+// ProxyExternal (internal/service/cache.go) and the security.max_sys_getloadavg
+// 503 guard. The differential harness lives in internal/diffharness and
+// cmd/diffrecord (`make diff-record` / `make diff-test`).
 //
 // The pieces below are the ones the later steps need to stay compatible with:
 //
@@ -422,6 +427,17 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 	// the configuration, the account and its own configs/plugin-<name>.json.
 	appData, contactsProvider, domainsProvider, pluginManager := newAppData(tree, logger, application, paths)
 
+	// The plugin hook "main.content-security-policy" (Api::getCSP()): a plugin
+	// may add CSP directives to the policy of every response. A nil manager
+	// leaves the hook off, like plugins.enable = Off.
+	var cspHook web.CSPHook
+	if nil != pluginManager {
+		manager := pluginManager
+		cspHook = func(csp *web.CSP) {
+			manager.RunHook("main.content-security-policy", csp)
+		}
+	}
+
 	// The index page (internal/pages): the renderer reads the webmail state
 	// through AppData.IndexActions and re-emits the CSP with the script nonce.
 	var pageCache pages.Cache
@@ -444,11 +460,12 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 		Plugins:    pagePlugins,
 		Actions:    appData.IndexActions,
 		SetCSP: func(w http.ResponseWriter, nonce string) {
-			web.RequestCSP(pipeline, paths.Path(), nonce).SetHeaders(w)
+			web.RequestCSPWithHook(pipeline, paths.Path(), nonce, cspHook).SetHeaders(w)
 		},
 	})
 
 	router := web.NewRouter(pipeline, logger, paths, index.Index)
+	router.SetCSPHook(cspHook)
 	service.Register(router, appData)
 
 	// Plugins\Manager (step 28): the "filter.http-paths" hook may rewrite the
@@ -996,8 +1013,8 @@ func loadApplication(tree installTree, logger *logx.Logger) (*config.Application
 
 // logConfigError reports a configuration problem without stopping the server.
 func logConfigError(logger *logx.Logger, err error) {
-	// The security.max_sys_getloadavg guard becomes an HTTP 503 in step 33;
-	// until then the request is served so an operator can reach the admin panel.
+	// The security.max_sys_getloadavg guard becomes a 503 on every request
+	// (web.Router.busy()); the startup log line only tells the operator why.
 	var busy *config.ServerBusy
 	if errors.As(err, &busy) {
 		logger.Warningf("%s (Retry-After: %d)", busy.Message, config.RetryAfter)
@@ -1025,6 +1042,10 @@ func pipelineConfig(application *config.Application) web.Config {
 		FaviconURL:               application.GetString("webmail", "favicon_url", ""),
 		LocalProxyExternalImages: application.GetBool("labs", "use_local_proxy_for_external_images", true),
 		Debug:                    application.GetBool("debug", "enable", false),
+		// security.max_sys_getloadavg guard (step 33): the load average is
+		// re-read per request, like Config\Application::Load() does in PHP.
+		MaxSysGetLoadAverage: application.GetFloat("security", "max_sys_getloadavg", 0),
+		LoadAverage:          config.SystemLoadAverage,
 	}
 }
 

@@ -145,6 +145,10 @@ func (c *CSP) SetHeaders(w http.ResponseWriter) {
 	}
 }
 
+// CSPHook is the plugin hook "main.content-security-policy": it may add
+// directives (or read the existing ones) before the policy is sent.
+type CSPHook func(csp *CSP)
+
 // cspFor builds the CSP of a request exactly like \RainLoop\Api::getCSP().
 // webPath is the application URL path (RainLoop\Utils::WebPath()).
 func cspFor(config Config, webPath string) *CSP {
@@ -172,12 +176,21 @@ func cspFor(config Config, webPath string) *CSP {
 // nonce added to script-src when nonce is not empty.
 //
 // The index page uses it to re-emit the header once the nonce is known (see
-// internal/pages). The plugin hook main.content-security-policy is wired in
-// step 33.
+// internal/pages).
 func RequestCSP(config Config, webPath, nonce string) *CSP {
+	return RequestCSPWithHook(config, webPath, nonce, nil)
+}
+
+// RequestCSPWithHook is RequestCSP() plus the plugin hook
+// "main.content-security-policy". PHP adds the nonce before it runs the hook,
+// so a plugin sees (and may extend) the finished policy.
+func RequestCSPWithHook(config Config, webPath, nonce string, hook CSPHook) *CSP {
 	csp := cspFor(config, webPath)
 	if "" != nonce {
 		csp.Add("script-src", "'nonce-"+nonce+"'")
+	}
+	if nil != hook {
+		hook(csp)
 	}
 	return csp
 }

@@ -1,0 +1,43 @@
+name: go-backend
+
+# Verification of the Go backend (SPEC.md): build + vet + test plus the
+# Step 33 differential harness (`make diff-record` / `make diff-test`).
+
+on:
+  pull_request:
+    paths:
+    - 'go-backend/**'
+    - '.github/workflows/go-backend.yml'
+  push:
+    branches:
+    - master
+    paths:
+    - 'go-backend/**'
+    - '.github/workflows/go-backend.yml'
+
+defaults:
+  run:
+    working-directory: go-backend
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v5
+      with:
+        go-version-file: go-backend/go.mod
+        cache-dependency-path: go-backend/go.sum
+
+    # The verification shape every step of SPEC.md ends with.
+    - name: Build, vet and test
+      run: make test
+
+    - name: Record the differential fixtures
+      run: make diff-record
+
+    - name: Differential fixtures
+      run: make diff-test

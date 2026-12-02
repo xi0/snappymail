@@ -20,7 +20,11 @@ func (rt *Router) setHeaders(w http.ResponseWriter, r *http.Request) {
 	header.Set("Referrer-Policy", "no-referrer")
 	header.Set("X-Content-Type-Options", "nosniff")
 
-	cspFor(rt.config, rt.paths.Path()).SetHeaders(w)
+	csp := cspFor(rt.config, rt.paths.Path())
+	if nil != rt.cspHook {
+		rt.cspHook(csp)
+	}
+	csp.SetHeaders(w)
 
 	xssProtection := strings.TrimSpace(rt.config.XSSProtectionHeader)
 	if "" == xssProtection {

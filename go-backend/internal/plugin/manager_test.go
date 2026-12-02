@@ -573,3 +573,44 @@ func TestPluginConfigIsLoadedAtStartup(t *testing.T) {
 		t.Error("AppData.Plugins must expose the stored configuration")
 	}
 }
+
+// fakeCSP is the \SnappyMail\HTTP\CSP surface the content security policy hook
+// receives (*web.CSP satisfies plugin.CSP the same way).
+type fakeCSP struct {
+	sources map[string][]string
+}
+
+func newFakeCSP() *fakeCSP { return &fakeCSP{sources: map[string][]string{}} }
+
+func (c *fakeCSP) Add(directive, source string) {
+	c.sources[directive] = append(c.sources[directive], source)
+}
+
+func (c *fakeCSP) Get(directive string) []string { return c.sources[directive] }
+
+func TestContentSecurityPolicyHook(t *testing.T) {
+	f := newFixture(t)
+	manager := New(f.options(func() Plugin { return newTestPlugin() }))
+
+	// Api::getCSP() runs the hook with the policy object, so a plugin has to be
+	// able to assert it to plugin.CSP (what *web.CSP satisfies).
+	manager.AddHook("main.content-security-policy", func(args ...any) {
+		if 1 != len(args) {
+			t.Errorf("the hook received %d arguments, want 1", len(args))
+			return
+		}
+		csp, ok := args[0].(CSP)
+		if !ok {
+			t.Fatalf("hook argument is %T, want plugin.CSP", args[0])
+		}
+		csp.Add("img-src", "https://images.example.com")
+	})
+
+	policy := newFakeCSP()
+	manager.RunHook("main.content-security-policy", policy)
+
+	if got := strings.Join(policy.Get("img-src"), " "); "https://images.example.com" != got {
+		t.Errorf("img-src = %q, want the hooked source", got)
+	}
+}
+

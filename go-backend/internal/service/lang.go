@@ -23,6 +23,9 @@ func (a *AppData) Lang(w http.ResponseWriter, r *http.Request, route *web.Route)
 		cacheKey := ""
 		if a.config().GetBool("cache", "system_data", true) {
 			cacheKey = storage.LangCacheKey(language, admin, a.PluginsHash(), a.options.Version)
+			if a.verifyCacheByKey(w, r, cacheKeyMD5(cacheKey)) {
+				return true
+			}
 			if cache := a.options.Cache; nil != cache {
 				if value, ok := cache.Get(cacheKey); ok {
 					result = value
@@ -36,6 +39,12 @@ func (a *AppData) Lang(w http.ResponseWriter, r *http.Request, route *web.Route)
 			}
 			if "" != cacheKey && nil != a.options.Cache {
 				_ = a.options.Cache.Set(cacheKey, result)
+			}
+		}
+
+		if "" != cacheKey {
+			if a.cacheByKey(w, r, cacheKeyMD5(cacheKey)) {
+				return true
 			}
 		}
 	}

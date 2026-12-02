@@ -83,8 +83,11 @@ func doMessageList(ctx *Context) (any, error) {
 
 	params.UseSort = true
 
-	// The "hash" only feeds the HTTP 304 cache of Step 33; verifyCacheByKey()/
-	// cacheByKey() are no-op stubs until then.
+	// The "hash" is the folder-list ETag of Actions\Messages::DoMessageList().
+	// The JSON envelope is written after the handler returns, so the 304 of
+	// Actions::verifyCacheByKey()/cacheByKey() cannot abort it like PHP's
+	// exit(); the browser cache is served by the streaming endpoints
+	// (Css/Lang/Plugins/Raw/ProxyExternal) of step 33 instead.
 	_ = hash
 
 	collection, err := client.MessageList(params)

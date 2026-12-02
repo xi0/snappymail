@@ -1,0 +1,236 @@
+{
+  "generatedBy": "go test (bootstrap; run `make diff-record` to add the PHP side)",
+  "cases": [
+    {
+      "request": {
+        "name": "ping",
+        "method": "GET",
+        "target": "/?/Ping/0/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "text/plain; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "Pong"
+      }
+    },
+    {
+      "request": {
+        "name": "json-version",
+        "method": "GET",
+        "target": "/?/Json/0/Version/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Version\",\"Result\":false,\"code\":0,\"epoch\":0,\"message\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "appdata-guest",
+        "method": "GET",
+        "target": "/?/AppData/0/123456/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Auth\":false,\"DevEmail\":\"\",\"DevPassword\":\"\",\"Plugins\":[],\"PluginsLink\":\"\",\"StaticLibsJs\":\"/snappymail/v/0.0.0/static/js/min/libs.min.js?v=0\",\"System\":{\"languages\":[\"ar\",\"be\",\"bg\",\"cs\",\"da\",\"de\",\"el\",\"en\",\"es\",\"et\",\"eu\",\"fa\",\"fi\",\"fr\",\"hu\",\"id\",\"is\",\"it\",\"ja\",\"ko\",\"lt\",\"lv\",\"nb\",\"nl\",\"pl\",\"pt\",\"pt-BR\",\"ro\",\"ru\",\"sk\",\"sl\",\"sv\",\"tr\",\"uk\",\"vi\",\"zh\",\"zh-TW\"],\"token\":\"TOKEN\",\"version\":\"0.0.0\",\"webPath\":\"/\",\"webVersionPath\":\"/snappymail/v/0.0.0/\"},\"Theme\":\"Gazellemail\",\"allowLanguagesOnLogin\":true,\"clientLanguage\":\"en\",\"language\":\"en\",\"loadingDescription\":\"SnappyMail\",\"signMe\":0,\"title\":\"SnappyMail Webmail\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-appdata-guest",
+        "method": "GET",
+        "target": "/?/AdminAppData/0/123456/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Admin\":{\"allowed\":true,\"host\":false,\"path\":\"admin\"},\"Auth\":false,\"Plugins\":[],\"PluginsLink\":\"\",\"StaticLibsJs\":\"/snappymail/v/0.0.0/static/js/min/libs.min.js?v=0\",\"System\":{\"languages\":[\"ar\",\"be\",\"bg\",\"cs\",\"da\",\"de\",\"el\",\"en\",\"es\",\"et\",\"eu\",\"fa\",\"fi\",\"fr\",\"hu\",\"id\",\"is\",\"it\",\"ja\",\"ko\",\"lt\",\"lv\",\"nb\",\"nl\",\"pl\",\"pt\",\"pt-BR\",\"ro\",\"ru\",\"sk\",\"sl\",\"sv\",\"tr\",\"uk\",\"vi\",\"zh\",\"zh-TW\"],\"token\":\"TOKEN\",\"version\":\"0.0.0\",\"webPath\":\"/\",\"webVersionPath\":\"/snappymail/v/0.0.0/\"},\"Theme\":\"Gazellemail\",\"allowLanguagesOnLogin\":true,\"clientLanguage\":\"en\",\"language\":\"en\",\"loadingDescription\":\"SnappyMail\",\"title\":\"SnappyMail Webmail\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "lang-en",
+        "method": "GET",
+        "target": "/?/Lang/0/App/en/0.0.0/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "private",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/javascript; charset=utf-8",
+          "etag": "\"c066864666283605f0e53e2d64cbc40f\"",
+          "expires": "DATE",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "sha256:c544fa57bf8aa977c21ff33d17e8cb42080b79d7ad4182ee2381b0c00d9ce96b"
+      }
+    },
+    {
+      "request": {
+        "name": "css-json",
+        "method": "GET",
+        "target": "/?/Css/0/User/-/Gazellemail/-/0/Hash/-/Json/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "private",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "etag": "\"a16a4b4dac128c602445daa759826615\"",
+          "expires": "DATE",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "sha256:304a835ea0e0bbbe678ba163ad79662cb056e78f0f36dd19cb2f12041e8bd669"
+      }
+    },
+    {
+      "request": {
+        "name": "plugins-user",
+        "method": "GET",
+        "target": "/?/Plugins/0/User/abc/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "private",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/javascript; charset=utf-8",
+          "etag": "\"d62b78aab881ae9b8905d568d67aa222\"",
+          "expires": "DATE",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "csp-report",
+        "method": "POST",
+        "target": "/?/CspReport/",
+        "headers": {
+          "Content-Type": "application/csp-report"
+        },
+        "body": "{\"csp-report\":{\"source-file\":\"https://example.com/app.js\",\"violated-directive\":\"script-src\"}}"
+      },
+      "go": {
+        "status": 204,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "index",
+        "method": "GET",
+        "target": "/"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval' 'nonce-NONCE'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "text/html; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "sha256:03fc3571f2a8037241ea3467f912c16487f77ec32d1581901daa24a374e8b513"
+      }
+    },
+    {
+      "request": {
+        "name": "static-app-js",
+        "method": "GET",
+        "target": "/snappymail/v/0.0.0/static/js/min/app.min.js"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "max-age=15768000",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/javascript",
+          "etag": "ETAG",
+          "expires": "DATE",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "service-worker-allowed": "/",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "// app\n"
+      }
+    }
+  ]
+}
