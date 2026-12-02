@@ -378,6 +378,8 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   `login.fault_delay` sleep; `sign_me_auto`; language persisting on login; `DoLogin`/`DoLogout`/`DoSso`.
 * Done when: `DoLogin` returns the same AppData payload as PHP for a valid account and 102 for a bad password
   (after the configured delay); sign-me cookie survives a restart and is refreshed.
+* Status: the flow itself is ported and tested (`internal/auth`), but it has no `?/Json` entry point, so the
+  shipped binary cannot log in — see [R1](#r1--login-logout-and-resealcryptkey-on-the-json-service).
 
 #### Step 9 — JSON service dispatch
 * Goal: the generic `?/Json` entry point with plugins and hooks.
@@ -428,6 +430,10 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   filename sanitising).
 * Done when: an upload round-trips into the files provider with PHP-identical metadata; `RawDownload` returns
   206 for `Range: bytes=10-20` and identical headers.
+* Status: the uploaded-file, `UserBackground` and `Contacts{Vcf,Csv}` branches are wired; the message-part
+  branches (`View`, `Download`, `ViewThumbnail`, `ViewAsPlain`) are inert because
+  `service.Options.MessageStreamer` is never set by `main.go` — see
+  [R2](#r2--messagestreamer-and-the-imap-plugin-hooks-in-maingo).
 
 #### Step 13a — Mailto, SSO, CSP report
 * Goal: the small endpoints that need no new infrastructure.
@@ -482,6 +488,8 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   hooks `imap.before-connect`/`after-connect`/`before-login`/`after-login`, connection reuse per request.
 * Done when: against the test server the negotiated capability set and the login result match PHP; a wrong
   password returns the same error class (`AuthError` 102).
+* Status: implemented and tested, but the `imap.*` hooks only fire in the package's own tests because `main.go`
+  passes a nil `account.Hooks` — see [R2](#r2--messagestreamer-and-the-imap-plugin-hooks-in-maingo).
 
 #### Step 15 — Folders
 * Goal: the whole folder surface.
@@ -512,6 +520,10 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   `filter.message-html`, `filter.message-plain`.
 * Done when: JSON for a multipart HTML message with inline images and attachments is golden-equal, including
   `parts`, `attachments`, `flags`, `hasHtml`-style fields and the sanitised HTML body.
+* Status: implemented. Note that `DoMessage()` returns the raw `html`/`plain` of the MIME parts — the
+  sanitising, the `cid:` → attachment mapping and the `plain` fallback happen in the frontend
+  (`rl.Utils.cleanHtml`/`htmlToPlain` in `app.js`), exactly like PHP, so no server-side `HtmlUtils` call is
+  expected in this path. Nothing here is repaired by R3.
 
 #### Step 18 — Flags, seen, delete, move, copy
 * Goal: all message state mutations.
@@ -532,6 +544,10 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   (recipients validation → 303, save-to-Sent, draft deletion, MDN, DSN).
 * Done when: the raw stream handed to SMTP is byte-identical to PHP's for the same compose payload, and
   `DoSendMessage` returns the same JSON.
+* Status: the builder (`internal/mime`), the SMTP hand-off and all `filter.*` hooks are ported, but
+  `HtmlUtils::BuildHtml()`/`ConvertHtmlToPlain()` are not, so an HTML draft loses the sanitising, the
+  `data:`-URL → `cid:` extraction and the generated plain alternative — see
+  [R3](#r3--htmlutilsbuildhtml-and-htmlutilsconverthtmltoplain).
 
 #### Step 20 — Attachments and attachment actions
 * Goal: compose attachments and the attachment toolbar.
@@ -709,6 +725,276 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   masked), and CI wiring so both commands run on PRs.
 * Done when: `make diff-test` is green for every endpoint exercised by Steps 9–13 and 27–32; a CSP report POST
   is logged; a second request with `If-None-Match` yields `304` on `Css`/`Lang`/`Plugins`.
+* Status: the CSP hook, the ETag/`304` helpers, the `max_sys_getloadavg` guard and `make diff-record`/
+  `make diff-test` exist, but the committed fixture holds **Go recordings only** and covers 10 unauthenticated
+  requests, so the check is a regression test rather than a differential one — see
+  [R4](#r4--php-golden-recording-and-wider-step-33-coverage).
+
+---
+
+### Open revisions (R1–R4)
+
+These four items are the result of a full audit of this tree against every "Done when" clause above.
+`go build ./... && go vet ./... && go test ./...` is green and all 30 packages pass, so none of them is a test
+failure: each one is either *missing wiring* or a *missing port*. The Go code exists, is unit-tested in its own
+package, and is simply never reached by a production binary.
+
+They are independent of each other and may land in any order. They change no compatibility contract defined
+above (INI layout, crypt format, storage paths, JSON shapes, notification codes, hook names). Like the numbered
+steps, each ends with the same verification shape — `go build ./... && go vet ./... && go test ./...` plus its
+own acceptance check — and none of them may "fix" a PHP quirk.
+
+| Revision | Repairs the "Done when" of | Kind |
+| --- | --- | --- |
+| R1 — `Login`/`Logout`/`ResealCryptKey` | Step 8 | missing HTTP surface |
+| R2 — `MessageStreamer` and IMAP hooks | Steps 12, 14 | missing wiring |
+| R3 — `BuildHtml`/`ConvertHtmlToPlain` | Step 19 | missing port |
+| R4 — PHP golden and Step 33 coverage | Step 33 | missing harness coverage |
+
+#### R1 — Login, Logout and ResealCryptKey on the JSON service
+
+* **Symptom:** the webmail cannot be entered. All three actions answer
+  `{"Action":"Login","Result":false,"code":999,…}` (`UnknownError`), so the login form never leaves the loading
+  screen and logout never clears the session.
+* **Frontend call sites** (all `POST ?/Json`):
+  * `LoginUserView.submitCommand()` → `Remote.request("Login", …)` with a `FormData` carrying `Email`,
+    `Password`, `language` and `signMe` (`snappymail/v/0.0.0/static/js/app.js`). It maps a returned
+    `InvalidInputArgument` (903) to `AuthError` *client side*, so the server must not remap it.
+  * `AppUser.logout()` → `Hs.request("Logout", …)`.
+  * `AskPopupView.cryptkey()` → `Hs.post("ResealCryptKey", null, {passphrase})`, and it **retries** while the
+    answer is `code === 111`, which is why the crypt-key failures must keep their notification code.
+* **Root cause:** Step 8 delivered the flow — `auth.Login.DoLogin()`/`DoLogout()` with sign-me,
+  `login.fault_delay`, language persisting, the `login.credentials*`/`filter.account`/`login.success` hooks and
+  `AuthLog` — and Step 27 delivered `account.MainAccount.ResealCryptKey()`, both with package tests. But the
+  package comment of `internal/auth/login.go` says "The HTTP surface is not part of this step", and neither
+  Step 9 (the dispatcher) nor Step 10 (AppData) lists the three actions, so nobody registered them:
+  `handler.NewDispatcher()` registers 15 action groups and none of them is login. The only production caller of
+  the flow today is `?/Sso` (Step 13a), through `service.AppData.newLogin()`.
+* **Change:**
+  * New `internal/handler/login.go` with `RegisterLogin(d *Dispatcher)` and three handlers, plus a
+    `LoginFactory func(session Session) LoginFlow` entry on `handler.Options` so the package stays off the
+    cookie/crypt stack — the same shape as `AccountsFactory`/`AdminPanelFactory`:
+    - `doLogin` — build the flow and call
+      `DoLogin(auth.LoginParams{Email, Password, SignMe: !phpEmpty(GetParam("signMe", 0)), Language: stringParam("language", "")})`;
+      return the error unchanged (the dispatcher renders 102/104/903/111), else
+      `ctx.DefaultResponse(ctx.buildAppData(false), nil)` — the same helper `doAdminLogin` already uses.
+    - `doLogout` — `DoLogout()`, then `ctx.TrueResponse(nil)`. The dispatcher already skips the `XToken` check
+      for this action (`logoutAction`); do **not** add a second exemption. `Login` stays token checked like
+      every other action (PHP's `if ('Logout' !== $sAction)`), which works because the client always fetches
+      `?/AppData` first and echoes `System.token` back in `XToken`/`X-SMTP-Token`.
+    - `doResealCryptKey` — `ctx.MainAccount(true)` (the *main* account, never the selected additional one) and
+      `main.ResealCryptKey(ctx.AccountContext(), ctx.stringParam("passphrase", ""))` →
+      `ctx.DefaultResponse(ok, nil)`, letting a `CryptKeyError` (111) propagate as a `ClientError`.
+  * `internal/service` implements the factory by exporting the existing `AppData.newLogin(w, r)` as
+    `AppData.NewLogin` (keeping the unexported name as a thin alias for `Sso`), so `?/Sso` and `DoLogin` share
+    exactly one construction path.
+  * **Fix the `IMAPLogin` gap in that factory as part of R1.** `service.AppData.newLogin()` currently leaves
+    `auth.Login.IMAPLogin` nil, and `auth.Login.imapConnect()` treats a nil callback as "skip the check" — so
+    today `?/Sso` logs a user in **without validating the password against IMAP**. The factory must set
+    `IMAPLogin` exactly like `service.Accounts.newLogin()` does
+    (`imapclient.ConnectAndLogin(target, cfg, hooks, logger)` followed by `Close()`), after which SSO reports
+    102 for a stale stored password like PHP.
+  * Register `RegisterLogin(dispatcher)` in `NewDispatcher()` and wire `options.Login` in `main.go` next to
+    `options.AdminPanel`.
+* **Compatibility notes:** `auth.LoginProcess()` already writes the SESSION storage entry *before* the cookies
+  (so a login that cannot seal the account cookie still leaves a usable session) and fires `login.success`
+  before `SetAuthToken()` ("Must be here due to bug #1241"). The handler must therefore build AppData from the
+  *same* `*service.Session`/`*auth.Authenticator` instance — which `AppData.Build()` does, because it resolves
+  the account through the request authenticator and `SetMainAuthAccount()` updated that instance in place. No
+  new cookie names and no new storage keys.
+* **Done when:** `POST ?/Json` with `Action=Login` and valid credentials returns `Result.Auth === true` with a
+  non-empty `Result.System.token` and sets `smaccount`/`smsession` (plus `smremember` when `signMe=1`) identical
+  to the PHP backend; a wrong password returns 102 after `login.fault_delay`; `Action=Logout` returns
+  `Result=true` and clears `smaccount`, `smsession` and the sign-me data; `Action=ResealCryptKey` returns true
+  for the correct passphrase and 111 for a wrong one; `?/Sso` with a valid hash still logs in and with an
+  invalid stored password now answers 102 instead of silently succeeding. All of these are added to the
+  differential harness by R4.
+
+#### R2 — MessageStreamer and the IMAP plugin hooks in main.go
+
+* **Symptom** — two failures of the same kind (state built by `main.go` never reaches the ported code):
+  1. `?/Raw/View`, `?/Raw/Download`, `?/Raw/ViewThumbnail` and `?/Raw/ViewAsPlain` of a message part always log
+     "False result" and answer an empty `200`. Inline attachment preview, `.eml` download, text/plain preview and
+     "view as plain" are dead. The `fileHash` branch (uploaded attachments and the `AttachmentsActions` zip),
+     `?/Raw/UserBackground` and `?/Raw/Contacts{Vcf,Csv}` *do* work, which makes the failure look selective.
+  2. `imap.before-connect`, `imap.after-connect`, `imap.before-login` and `imap.after-login` never fire outside
+     `internal/imapclient`'s own tests, and neither do the `login.*` hooks of `DoAccountSetup`/`DoAccountSwitch`.
+* **Root cause:**
+  1. Step 12 could not import Step 14's client yet, so `service/raw.go` reaches the MIME parts through the
+     `service.MessageStreamer` interface. `service.Options.MessageStreamer` is only ever assigned by
+     `internal/service/raw_test.go` (`fakeStreamer`); `newAppData()` in `main.go` leaves it nil, so `rawSmart()`
+     returns false before touching IMAP. The real implementation, `*mail.Client.MessageMimeStream()` (written in
+     Step 20), satisfies the interface and is unused in production.
+  2. `service.Mail` has a `Plugins account.Hooks` field that `service.NewMail()` never assigns, so `Connect()`
+     calls `imapclient.ConnectAndLogin(resolved, cfg, nil, logger)`. `main.go` does the same with a literal `nil`
+     in the `imapLogin`/`unread` closures it hands to `service.NewAccounts`, and
+     `service.AccountsOptions.Plugins` is likewise never set. The hook plumbing in `imapclient`,
+     `sieveclient` and `smtpclient` therefore only runs in tests.
+* **Change:**
+  1. Because the streamer needs the IMAP login of the request, replace the field with a factory mirroring
+     `handler.Options.Mail`:
+     `service.Options.NewMessageStreamer func(w http.ResponseWriter, r *http.Request) MessageStreamer`.
+     `rawSmart()`/`rawViewAsPlain()` resolve it once per request and keep reporting "False result" when it is
+     nil, so the existing package tests stay valid. `main.go` wires it to the same
+     `service.NewMail(w, r, newSession, cfg, logger)` the `?/Json` dispatcher uses, then `Connect()`.
+     **Reuse matters:** `service.AppData` must memoise the per-request `Mail`/`*mail.Client` (PHP's
+     `Actions::$oMailClient` does the same), so rendering a message with three inline images opens *one* IMAP
+     connection, not four. A failed connect yields a streamer that reports false, which is the `False result` a
+     guest gets in PHP.
+  2. Add the hooks to the mail layer: give `service.NewMail()` a `Plugins account.Hooks` argument (the field
+     already exists), pass `pluginManager` from `main.go`, set `Plugins: pluginManager` in
+     `service.AccountsOptions`, and pass `pluginManager` as the third argument of the two
+     `imapclient.ConnectAndLogin(...)` closures.
+  3. While in `service/raw.go`: `rawLog()` is a documented no-op, so a 404 for a deleted message or a broken
+     RawKey is undiagnosable. Write the "Empty action"/"Unknown action"/"False result" lines through
+     `service.Options.Logger` in the `SERVICE` category, like `ServiceRaw()` does.
+* **Compatibility notes:** hook names and argument order are the contract —
+  `(account, client, *settings)` for `imap.before-connect`/`after-connect`/`before-login` and
+  `(account, client, result, *settings)` for `imap.after-login`; `imapclient.ConnectAndLogin()` already emits
+  exactly that, so wiring is enough. Nothing here changes what `?/Raw` answers once a part is found: the
+  headers (`Content-Type`, `Content-Disposition`, `Accept-Ranges: bytes`, `Content-Transfer-Encoding: binary`),
+  the `.pdf` MIME override, the 250 character `clearFileName()` limit, the 48 px thumbnail and the
+  `206`/`Content-Range` behaviour of `Range: bytes=10-20` are implemented and tested already.
+* **Done when:** against a test mailbox, `View`/`Download` of an inline PNG and of a PDF part return the same
+  status, headers and body as the PHP backend; `Range: bytes=10-20` on `Download` answers `206` with
+  `Content-Range`; `ViewThumbnail` answers a 48×48 PNG; `ViewAsPlain` answers `text/plain`; a message with three
+  inline images is served over exactly one IMAP connection; a spy plugin registered through `plugin.Manager`
+  observes all four `imap.*` hooks for a `DoFolders` request and the `login.*` hooks for `DoAccountSetup`; with
+  `plugins.enable = Off` nothing changes.
+
+#### R3 — HtmlUtils::BuildHtml and HtmlUtils::ConvertHtmlToPlain
+
+* **Symptom:** composing HTML mail loses three features the PHP backend has, and the plain alternative of a
+  composed message is whatever the client sent (often nothing):
+  * the HTML body reaches the recipient unsanitised, so `<script>`, `<iframe>`, `<object>`, `<svg>`, `<style>`,
+    `<link>`, `<meta>`, `<title>`, `<video>`/`<audio>`, `<map>`/`<area>`, `<base>`, `<embed>` and every `data-*`
+    attribute survive — the PHP builder removes them and rebuilds the document;
+  * inline images referenced as `data:` URLs are not extracted into `cid:` parts, so pasted images break;
+  * the `attachments[<tempName>]` loop passes `Linked: false` unconditionally
+    (`handler/messages_send.go`), so the `multipart/related` structure PHP produces is not reproduced.
+* **Root cause:** `MailSo\Base\HtmlUtils` is the only PHP file in the compose path with no Go counterpart.
+  Step 19 recorded it as a step-split partial (`messages_send.go` header: "HtmlUtils::BuildHtml() (inline image
+  extraction) and HtmlUtils::ConvertHtmlToPlain() are not ported"), and the dependency table above reserves
+  `github.com/microcosm-cc/bluemonday` for "`MailSo\Base\HtmlUtils::ClearHtml` sanitising" — that module sits in
+  `go.mod` as an unused indirect, so neither the port nor the intended library path exists.
+* **Change:** add `internal/mime/html.go`:
+  * `BuildHTML(html string) (string, FoundParts)` — the exact rewrite order of `HtmlUtils::BuildHtml()`:
+    `<o:p></o:p>` dropped, `<o:p>`/`</o:p>` → `<span>`/`</span>`, empty `<p>`/doctype/`<?xml …?>` removed, the
+    `<html>`/`<body>` attribute sets captured and stripped of `xmlns`, the `aRemoveTags` list deleted
+    (`svg link base meta title script bgsound keygen source object embed applet mocha iframe frame frameset
+    video audio area map head style`), then the attribute rewrites: `data-x-src-broken`/`data-x-src-hidden`
+    elements removed, `data-x-src-cid` → `src="cid:…"` (collecting the cid), `data-x-src` → `src`,
+    `data-x-style-url` → `style` `background-image`/`list-style-image`/`content` `url(cid:…)`, all remaining
+    `data-*` attributes dropped, and `src="data:image/…"` replaced by `cid:<md5(src)>@<microtime>` with the
+    original data URL collected for the attachment loop. Emit the
+    `<!DOCTYPE html><html><head><meta http-equiv="Content-Type" …></head>…</html>` wrapper PHP produces.
+  * `ConvertHTMLToPlain(text string) string` — the `StripSpaces()` prefix plus the heading
+    (`\n\n#…`), `\r`/`[\n\t]+`/script/style/title removal, `</hN>`, `<p>`, `<br>`, `<b>`, `<i>`, list,
+    `<a href>`, `<hr>`, table/row/cell replacements and the
+    `html_entity_decode(ENT_QUOTES|ENT_SUBSTITUTE|ENT_HTML401, 'UTF-8')` tail.
+  * Wire it in `handler/messages_send.go::buildMessage()`: the `html` branch calls `BuildHTML()`, injects
+    `linkedData` as `<script type="application/ld+json">` before `</head>`, and falls back to
+    `ConvertHTMLToPlain()` when the client sent no `plain`; the collected `data:` URLs become
+    `BuildAttachment` entries with `Inline: true, Linked: true, ContentID: "<cid>"`, and the `attachments` loop
+    sets `Linked: in_array(trim(trim(cid), "<>"), foundCids)` instead of `false`.
+  * Sanitising policy: either hand-roll the allow-list to match the PHP output or use the already-declared
+    `bluemonday` policy, whichever keeps the golden diff smaller. If `bluemonday` stays unused, delete it from
+    the dependency table rather than leaving a phantom row (see the smaller follow-ups below).
+* **Compatibility notes:** PHP rebuilds the document (`DOMDocument::saveHTML($body)`), which normalises quoting
+  and void elements, so the contract is the raw stream handed to SMTP, not the input HTML.
+  `BuildHtml()` mutates `$aFoundCids`/`$aFoundDataURL` by reference — keep that as an explicit result value. The
+  `md5(microtime())` id is randomised, so the diff harness masks it (see R4). Step 17 is deliberately *not*
+  touched: `DoMessage()` returns the raw `html`/`plain` of the MIME parts and the frontend sanitises
+  (`rl.Utils.cleanHtml`), exactly like PHP.
+* **Done when:** `DoSendMessage` for (a) an HTML body with a pasted `data:` image, (b) an HTML body containing a
+  `<script>` and a `data-x-src-cid` image, and (c) an HTML body without a `plain` alternative produces a raw
+  SMTP stream byte-identical to the PHP backend apart from the boundary and the message id; `DoSaveMessage`
+  produces the same draft; the inline image is a `multipart/related` part with the same `Content-ID` and
+  `Content-Disposition: inline`.
+
+#### R4 — PHP golden recording and wider Step 33 coverage
+
+* **Symptom:** `make diff-test` passes, but it is a *regression* check, not a differential one.
+  `testdata/step33/fixtures.json` holds a `go` response for every case and **no** `php` response at all
+  (`phpBaseURL` is empty), and `Step33Cases()` lists only ten requests: `Ping`, `Json/Version`, both AppData
+  documents, `Lang`, `Css`, `Plugins`, `CspReport`, the index page and one static bundle. Everything Steps 12,
+  13a/b/c, 15–27 and 29–32 define — where a semantic difference between the backends is most likely — is
+  uncompared.
+* **Root cause:** the harness was written to be runnable offline, so `make diff-record` passes `-no-php` and
+  `diffharness.Replay()` was kept deliberately minimal: one shared `http.Client` with no cookie jar, no setup
+  request, no way to send a body *and* keep the resulting session, and no fixture IMAP/SMTP/Sieve/CalDAV
+  server. The PHP side additionally needs `php -S` plus an `.htaccess`-equivalent rewrite, and the recorder
+  correctly refuses a PHP recording that does not answer 2xx for every case (`usablePHPRecording()`), so an
+  unconfigured PHP backend silently degrades to a Go-only fixture.
+* **Change:**
+  * `cmd/diffrecord`: record the PHP side in CI — start `php -S 127.0.0.1:<port> -t ../public_html` (or honour
+    `PHP_URL` for an already running server) against a *copy* of the same data folder as the Go backend. Keep
+    the `-php`/`-no-php` semantics, add `-require-php`, and make `-php` fail the run (not warn) when the
+    recording is unusable, so a Go-only fixture can never be committed by accident. Add a `diff-test-ci`
+    Makefile target that runs `diff-record-php` followed by `diff-test`.
+  * `internal/diffharness`: a per-backend cookie jar plus an optional `Setup []Case` sequence replayed before
+    the measured case (so `AppData` → `Login` → `Folders` works and `System.token` is echoed back as
+    `X-SMTP-Token`, the way `app.js` does); `Case.Headers` already exists, but the token has to be extracted from
+    the setup response. `Replay()` optionally receives the same mock IMAP/SMTP/Sieve/CalDAV endpoints the package
+    tests use (`imapclient/mock_test.go`, `smtpclient`, `sieveclient`, `plugins/caldav`), with both backends
+    pointed at them through a generated `domains/<host>.json` in the prepared tree.
+  * `Step33Cases()` additions, grouped so a failure names the step:
+    - Step 8: `AppData` → `Login` (good and bad password) → `Logout`, `ResealCryptKey` (true/111).
+    - Step 12: `Upload` then `Raw/Download` of the returned hash; `Raw/View|ViewThumbnail|ViewAsPlain` of a
+      fixture message part; `Raw/UserBackground`; `Raw/Contacts{Vcf,Csv}`.
+    - Step 13: `Mailto?to=mailto:…`, `Sso?hash=…` (twice, for single use), `Test`,
+      `ProxyExternal/<urlsafe-b64>` (enabled, disabled, not-an-image).
+    - Steps 15–21: `Folders`, `FolderCreate/Rename/Delete/Settings/Checkable/Information`,
+      `MessageList` (page 1, page 2, one search, one thread), `Message`, `MessageSetSeen`, `MessageSetFlagged`,
+      `MessageMove`, `MessageCopy`, `MessageDelete`, `SaveMessage`, `SendMessage`, `MessageUploadAttachments`,
+      `AttachmentsActions{zip}`, `SettingsUpdate` (full parameter set), `Quota`, `Suggestions`, `AppDelayStart`.
+    - Steps 22–24: `Contacts`, `ContactSave`, `ContactsDelete`, `Filters`,
+      `FiltersScriptSave/Activate/Delete`, `AccountsAndIdentities`, `IdentityUpdate`, `AccountSwitch`.
+    - Step 27: `AdminLogin`, `AdminSettingsGet/Set/Update`,
+      `AdminDomainList/Load/Save/Delete/Disable/Match`, `AdminPackagesList`, `AdminInfo`, `AdminQRCode`.
+    - Steps 29–32: every CalDAV `Plugin*` action against the mock CalDAV server (`GetCalendars`,
+      `CreateCalendar`, `UpdateCalendar`, `DeleteCalendar`, `GetCalendarEvents`, `CreateCalendarEvent`,
+      `UpdateCalendarEvent`, `DeleteCalendarEvent`, `ImportCalendarEvent`, `RespondToEvent`,
+      `RemoveCalendarEvent`, `SendInvitations`, `ProcessEventReply`, `GetContacts`).
+  * Normalisation additions discovered on the way: CalDAV `uid`/`etag` values, the `zip` entry list and the
+    `md5(microtime())` `cid` ids need masking rules; `Set-Cookie` stays excluded (it is), but the *jar* has to be
+    replayed — a harness change, not a fixture change.
+* **Compatibility notes:** a fixture recorded against a different PHP version or a different `data` fixture
+  tree is not comparable — the recorder already writes `phpBaseURL`, and the data folder must be the *prepared*
+  one (`diffharness.PrepareInstallTree()`), never the developer's checkout. The three explicitly deferred items
+  below (remote plugin installation, `DoAdminUpgradeCore`/`DoAdminBackup`, LESS compilation) stay out of the
+  fixture and are asserted as "rejected with the documented message" instead.
+* **Done when:** `make diff-record-php && make diff-test` is green with a populated `php` column for every group
+  above; deleting the `php` block of one case makes `diff-test` fail; CI runs both commands on every PR.
+
+#### Smaller follow-ups (not part of R1–R4)
+
+The same audit found these. None blocks a release; all are one-liners, deletions or documentation corrections:
+
+* `service.Options.PdoDrivers` is never set by `main.go`, so `AdminAppData.supportedPdoDrivers` is `[]` and the
+  admin panel hides the "database type" select although `modernc.org/sqlite` is linked in. Set
+  `PdoDrivers: []string{"sqlite"}` (a static set, not a runtime probe) and keep `handler.goCapabilities()` and
+  `validPdoType()` in sync with it.
+* `DoMessage` does not run the `security.auto_verify_signatures` branch of the PHP method (the S/MIME and
+  PGP verification of a signed message) and the `DoMessage`/`DoMessageList` `verifyCacheByKey()`/`cacheByKey()`
+  ETag handling is a no-op because the JSON envelope is written after the handler returns. Both are documented
+  in `messages_view.go`/`messages_list.go`; either port them (the streaming endpoints already solve the ETag
+  part in `service/cache.go`) or keep them in the deferred list below.
+* `MULTIDOMAIN` is not ported: `main.resolveInstallTree()` hardcodes `privateName = "_default_"` and
+  `data/INSTALLED` is never read, so a multi-domain installation cannot be served at all. The data
+  compatibility section above currently reads as if it could; say so explicitly or port the switch.
+* `go.mod` still lists `emersion/go-imap`, `go-smtp`, `go-message`, `go-sasl`, `xdg-go/scram`,
+  `microcosm-cc/bluemonday`, `gopkg.in/ini.v1` and `golang.org/x/oauth2` as `// indirect` although every one of
+  them is re-implemented in-repo. Either use them (R3 may use `bluemonday`) or drop them together with the
+  matching rows of the dependency table.
+* `internal/brotliprobe/` and `internal/domainprobe/` are empty directories left over from Steps 1 and 4 and
+  should be deleted.
+* The Layout section above promises an `internal/message/` package ("Folder/Message/Identity JSON models with
+  MailSo-identical field names"); the models live in `mail`, `imapclient` and `account` instead. Either create
+  the package or correct the Layout.
+* This document says plugin settings live in `configs/plugin-<name>.ini`; both backends actually use
+  `configs/plugin-<name>.json` (`RainLoop\Config\Plugin::__construct`, `internal/plugin/config.go`). The `.ini`
+  is only the legacy file that `Load()` migrates away.
 
 ---
 
