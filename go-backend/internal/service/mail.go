@@ -9,6 +9,7 @@ package service
 
 import (
 	"errors"
+	"io"
 	"net/http"
 
 	"github.com/xi0/snappymail/go-backend/internal/account"
@@ -40,11 +41,16 @@ type Mail struct {
 }
 
 // NewMail builds the mail layer of one request.
+//
+// plugins runs the imap.* connect/login hooks of the ported plugin manager
+// (step 28); a nil value runs none, which is what plugins.enable = Off amounts
+// to (the manager's RunHook() is a no-op then as well).
 func NewMail(
 	w http.ResponseWriter,
 	r *http.Request,
 	newSession func(http.ResponseWriter, *http.Request) *Session,
 	config imapclient.Config,
+	plugins account.Hooks,
 	logger *logx.Logger,
 ) *Mail {
 	session := (*Session)(nil)
@@ -52,7 +58,7 @@ func NewMail(
 		session = newSession(w, r)
 	}
 
-	return &Mail{Session: session, Config: config, Logger: logger}
+	return &Mail{Session: session, Config: config, Plugins: plugins, Logger: logger}
 }
 
 // Connect is Actions::initMailClientConnection() + Actions::MailClient().
@@ -90,4 +96,28 @@ func (m *Mail) Connect() (*account.Account, *mail.Client, error) {
 	m.client = mail.New(client)
 
 	return m.account, m.client, nil
+}
+
+// MessageMimeStream is MailClient()->MessageMimeStream() on the connection of the
+// request, so *Mail satisfies service.MessageStreamer and ?/Raw can stream a
+// message part (step 14, revision R2).
+//
+// Connect() memoises the connection, so several part lookups of one request
+// share a single IMAP connection (Actions::$oMailClient). A failed connect
+// reports false without streaming anything, which is the "False result" a guest
+// or a mailbox that lost the message produces in PHP.
+func (m *Mail) MessageMimeStream(
+	handler func(reader io.ReadSeeker, contentType, fileName, mimeIndex string),
+	folder string, uid int, mimeIndex string,
+) bool {
+	if nil == m {
+		return false
+	}
+
+	_, client, err := m.Connect()
+	if nil != err || nil == client {
+		return false
+	}
+
+	return client.MessageMimeStream(handler, folder, uid, mimeIndex)
 }

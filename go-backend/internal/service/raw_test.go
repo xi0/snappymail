@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xi0/snappymail/go-backend/internal/logx"
 	"github.com/xi0/snappymail/go-backend/internal/storage"
 	"github.com/xi0/snappymail/go-backend/internal/web"
 )
@@ -36,15 +37,23 @@ func (f *fakeStreamer) MessageMimeStream(
 	return true
 }
 
+// useStreamer wires a fixed streamer through the NewMessageStreamer factory of
+// the AppData fixture (revision R2: main.go is the production wiring).
+func useStreamer(fixture *transferFixture, streamer MessageStreamer) {
+	fixture.appData.options.NewMessageStreamer = func(http.ResponseWriter, *http.Request) MessageStreamer {
+		return streamer
+	}
+}
+
 func TestRawDownloadRangeReturnsPartialContent(t *testing.T) {
 	fixture := newTransferFixture(t)
 	data := []byte("0123456789ABCDEFGHIJKLMNOP")
-	fixture.appData.options.MessageStreamer = &fakeStreamer{
+	useStreamer(fixture, &fakeStreamer{
 		data:        data,
 		contentType: "application/octet-stream",
 		fileName:    "test.bin",
 		found:       true,
-	}
+	})
 
 	rawKey := fixture.appData.encodeRawKey(fixture.account, map[string]any{
 		"folder": "INBOX", "uid": 1, "mimeIndex": "2",
@@ -86,12 +95,12 @@ func TestRawDownloadRangeReturnsPartialContent(t *testing.T) {
 func TestRawDownloadServesTheWholeMessage(t *testing.T) {
 	fixture := newTransferFixture(t)
 	data := []byte("the whole message part")
-	fixture.appData.options.MessageStreamer = &fakeStreamer{
+	useStreamer(fixture, &fakeStreamer{
 		data:        data,
 		contentType: "text/plain",
 		fileName:    "body.txt",
 		found:       true,
-	}
+	})
 
 	rawKey := fixture.appData.encodeRawKey(fixture.account, map[string]any{
 		"folder": "INBOX", "uid": 5,
@@ -263,6 +272,115 @@ func TestClearFileName(t *testing.T) {
 		if got := clearFileName(test.fileName, test.contentType, test.mimeIndex, 250); got != test.want {
 			t.Errorf("clearFileName(%q, %q, %q) = %q, want %q",
 				test.fileName, test.contentType, test.mimeIndex, got, test.want)
+		}
+	}
+}
+
+// TestMessageStreamerIsMemoisedPerRequest checks revision R2: the mail layer of a
+// request is built once and handed out again for the next part of that request
+// (Actions::$oMailClient), while a different request gets its own layer.
+func TestMessageStreamerIsMemoisedPerRequest(t *testing.T) {
+	fixture := newTransferFixture(t)
+
+	calls := 0
+	fixture.appData.options.NewMessageStreamer = func(http.ResponseWriter, *http.Request) MessageStreamer {
+		calls++
+		return &fakeStreamer{found: true, contentType: "image/png"}
+	}
+
+	recorder := httptest.NewRecorder()
+	request := httptest.NewRequest(http.MethodGet, "/?/Raw/", nil)
+
+	first := fixture.appData.MessageStreamer(recorder, request)
+	second := fixture.appData.MessageStreamer(recorder, request)
+
+	if nil == first || nil == second {
+		t.Fatalf("the streamer was not built: %v/%v", first, second)
+	}
+	if first != second {
+		t.Error("the same request must reuse its streamer")
+	}
+	if 1 != calls {
+		t.Errorf("the factory ran %d times for one request, want 1", calls)
+	}
+
+	// A second request is a second mail layer.
+	other := httptest.NewRequest(http.MethodGet, "/?/Raw/", nil)
+	if nil == fixture.appData.MessageStreamer(recorder, other) {
+		t.Fatal("the second request got no streamer")
+	}
+	if 2 != calls {
+		t.Errorf("the factory ran %d times for two requests, want 2", calls)
+	}
+}
+
+// TestMessageStreamerWithoutAFactory checks that an installation without the
+// wiring keeps answering "False result" instead of panicking.
+func TestMessageStreamerWithoutAFactory(t *testing.T) {
+	fixture := newTransferFixture(t)
+
+	if nil != fixture.appData.MessageStreamer(httptest.NewRecorder(),
+		httptest.NewRequest(http.MethodGet, "/?/Raw/", nil)) {
+		t.Error("a nil factory must report no streamer")
+	}
+}
+
+// TestRawMessagePartWithoutAStreamerIsFalse checks that a valid RawKey for a
+// message part stays an empty 200 when the mailbox is unreachable, which is what
+// PHP answers for a guest.
+func TestRawMessagePartWithoutAStreamerIsFalse(t *testing.T) {
+	fixture := newTransferFixture(t)
+
+	rawKey := fixture.appData.encodeRawKey(fixture.account, map[string]any{
+		"folder": "INBOX", "uid": 1, "mimeIndex": "1.2",
+	})
+
+	recorder := httptest.NewRecorder()
+	fixture.appData.Raw(recorder, httptest.NewRequest(http.MethodGet, "/?/Raw/", nil),
+		&web.Route{Paths: []string{"Raw", "0", "View", rawKey}})
+
+	if http.StatusOK != recorder.Code {
+		t.Fatalf("status = %d, want 200", recorder.Code)
+	}
+	if "" != recorder.Body.String() {
+		t.Errorf("body = %q, want empty", recorder.Body.String())
+	}
+	if got := recorder.Header().Get("X-Raw-Action"); "RawView" != got {
+		t.Errorf("X-Raw-Action = %q, want RawView", got)
+	}
+}
+
+// TestRawLogsFailuresInTheServiceCategory checks revision R2: the "Empty action",
+// "Unknown action" and "False result" lines reach the logger in the SERVICE
+// category, like ServiceRaw()'s logWrite($sRawError, LOG_ERR).
+func TestRawLogsFailuresInTheServiceCategory(t *testing.T) {
+	fixture := newTransferFixture(t)
+
+	sink := &logSink{}
+	fixture.appData.options.Logger = logx.New(logx.Debug).Append(sink)
+
+	rawKey := fixture.appData.encodeRawKey(fixture.account, map[string]any{
+		"folder": "INBOX", "uid": 1,
+	})
+
+	tests := []struct {
+		action  string
+		rawKey  string
+		message string
+	}{
+		{"", "", "Empty action"},
+		{"Bogus", "", `Unknown action "Bogus"`},
+		{"View", rawKey, "False result"},
+	}
+
+	for _, test := range tests {
+		fixture.appData.Raw(httptest.NewRecorder(),
+			httptest.NewRequest(http.MethodGet, "/?/Raw/", nil),
+			&web.Route{Paths: []string{"Raw", "0", test.action, test.rawKey}})
+
+		want := rawLogCategory + "|" + logx.Error.Name() + "|" + test.message
+		if !sink.has(want) {
+			t.Errorf("%q was not logged as %q: %v", test.message, want, sink.lines)
 		}
 	}
 }

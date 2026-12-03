@@ -431,8 +431,8 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
 * Done when: an upload round-trips into the files provider with PHP-identical metadata; `RawDownload` returns
   206 for `Range: bytes=10-20` and identical headers.
 * Status: the uploaded-file, `UserBackground` and `Contacts{Vcf,Csv}` branches are wired; the message-part
-  branches (`View`, `Download`, `ViewThumbnail`, `ViewAsPlain`) are inert because
-  `service.Options.MessageStreamer` is never set by `main.go` — see
+  branches (`View`, `Download`, `ViewThumbnail`, `ViewAsPlain`) stream through
+  `service.Options.NewMessageStreamer`, which `main.go` wires to the request's mail layer — see
   [R2](#r2--messagestreamer-and-the-imap-plugin-hooks-in-maingo).
 
 #### Step 13a — Mailto, SSO, CSP report
@@ -488,8 +488,8 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   hooks `imap.before-connect`/`after-connect`/`before-login`/`after-login`, connection reuse per request.
 * Done when: against the test server the negotiated capability set and the login result match PHP; a wrong
   password returns the same error class (`AuthError` 102).
-* Status: implemented and tested, but the `imap.*` hooks only fire in the package's own tests because `main.go`
-  passes a nil `account.Hooks` — see [R2](#r2--messagestreamer-and-the-imap-plugin-hooks-in-maingo).
+* Status: implemented and tested, and the `imap.*` hooks fire in production because `main.go` passes the
+  plugin manager as `account.Hooks` — see [R2](#r2--messagestreamer-and-the-imap-plugin-hooks-in-maingo).
 
 #### Step 15 — Folders
 * Goal: the whole folder surface.
@@ -872,6 +872,22 @@ own acceptance check — and none of them may "fix" a PHP quirk.
   inline images is served over exactly one IMAP connection; a spy plugin registered through `plugin.Manager`
   observes all four `imap.*` hooks for a `DoFolders` request and the `login.*` hooks for `DoAccountSetup`; with
   `plugins.enable = Off` nothing changes.
+* **Status: implemented** (`internal/service/appdata.go`, `internal/service/mail.go`, `internal/service/raw.go`,
+  wiring in `main.go`). Three implementation notes:
+  * `service.Options.NewMessageStreamer` is threaded to `service.NewMail(w, r, newSession, cfg, plugins, logger)`,
+    the very same constructor the `?/Json` dispatcher's `handler.Options.Mail` uses, so `?/Raw` and the Do*
+    actions share one mail layer per request. `*service.Mail` implements `MessageStreamer` itself
+    (`Connect()` memoises the connection, a failed connect reports false), which is the "streamer that reports
+    false" of a guest. `AppData.MessageStreamer()` memoises it per `*http.Request` (the Go form of
+    `Actions::$oMailClient`), sweeping the entries of finished requests; without the factory the branches keep
+    answering `False result`, so the package tests of Step 12 stay valid.
+  * The reuse is *per request*, exactly like PHP: one HTTP request serves one `?/Raw` part, and the browser asks
+    each inline image with its own request. What the memo removes is a second `Connect()` inside one request
+    (a thumbnail falling back to the original, a request that touches two parts), which used to open a second
+    connection whenever the factory was called twice.
+  * `rawLog()` writes through `service.Options.Logger` at `logx.Error` in the `SERVICE` category, which is where
+    `ServiceRaw()`'s category-less `logWrite($sRawError, LOG_ERR)` lands. The `PATHS` dump line PHP adds is not
+    ported (the path vector of the failed request is already logged by the router's debug line).
 
 #### R3 — HtmlUtils::BuildHtml and HtmlUtils::ConvertHtmlToPlain
 

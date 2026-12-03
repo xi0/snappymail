@@ -30,6 +30,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/xi0/snappymail/go-backend/internal/account"
 	"github.com/xi0/snappymail/go-backend/internal/auth"
@@ -154,9 +155,14 @@ type Options struct {
 	Storage *storage.Provider
 	// Identities is Actions\Accounts::IdentitiesProvider() (step 24).
 	Identities *account.Identities
-	// MessageStreamer is MailClient()->MessageMimeStream() for the Raw message
-	// endpoints (step 14). A nil value disables the message branches.
-	MessageStreamer MessageStreamer
+	// NewMessageStreamer builds MailClient()->MessageMimeStream() for the Raw
+	// message endpoints (step 14): the mail layer of one request, so ?/Raw can
+	// stream a MIME part. A nil factory disables the message branches.
+	//
+	// The factory is called at most once per request and the result is reused
+	// (see AppData.MessageStreamer), like Actions::$oMailClient is reused by
+	// every Do* action of one PHP request.
+	NewMessageStreamer func(w http.ResponseWriter, r *http.Request) MessageStreamer
 	// Plugins is Plugins() (step 28).
 	Plugins Plugins
 	// Admin is the admin session of the admin area (step 27).
@@ -220,6 +226,11 @@ type AppData struct {
 	options   Options
 	themes    themes.Set
 	languages *l10n.Catalog
+
+	// mailMu guards mailStreamers: the per-request message streamer, the Go
+	// counterpart of Actions::$oMailClient (one IMAP connection per request).
+	mailMu        sync.Mutex
+	mailStreamers map[*http.Request]MessageStreamer
 }
 
 // NewAppData builds the AppData service for an installation.
@@ -279,6 +290,55 @@ func (a *AppData) serve(w http.ResponseWriter, r *http.Request, admin bool) bool
 // nil when no factory is configured.
 func (a *AppData) NewSession(w http.ResponseWriter, r *http.Request) *Session {
 	return a.session(w, r)
+}
+
+// MessageStreamer is MailClient()->MessageMimeStream() of a request: the mail
+// layer the Raw message endpoints stream a MIME part from (step 14, revision R2).
+//
+// The streamer is built once per request through Options.NewMessageStreamer and
+// memoised, exactly like Actions::$oMailClient is reused by every action of one
+// PHP request, so serving a message with three inline images over several Raw
+// lookups does not open a connection per lookup.
+//
+// A nil result means the request has no mailbox: no factory is wired, or the
+// streamer itself reports false (guest, failed login), which is the "False
+// result" ServiceRaw() logs in PHP.
+func (a *AppData) MessageStreamer(w http.ResponseWriter, r *http.Request) MessageStreamer {
+	if nil == a {
+		return nil
+	}
+
+	factory := a.options.NewMessageStreamer
+	if nil == factory {
+		return nil
+	}
+
+	a.mailMu.Lock()
+	if streamer, cached := a.mailStreamers[r]; cached {
+		a.mailMu.Unlock()
+		return streamer
+	}
+	// Drop the entries of requests that already finished (net/http cancels the
+	// request context when ServeHTTP returns), so the memo does not grow with
+	// the number of served requests.
+	for cached := range a.mailStreamers {
+		if nil == cached || nil != cached.Context().Err() {
+			delete(a.mailStreamers, cached)
+		}
+	}
+	a.mailMu.Unlock()
+
+	// Build outside the lock: the factory may connect to IMAP.
+	streamer := factory(w, r)
+
+	a.mailMu.Lock()
+	if nil == a.mailStreamers {
+		a.mailStreamers = map[*http.Request]MessageStreamer{}
+	}
+	a.mailStreamers[r] = streamer
+	a.mailMu.Unlock()
+
+	return streamer
 }
 
 // FilesProvider returns FilesProvider() (the uploaded blobs), the same instance

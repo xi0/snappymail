@@ -3,6 +3,8 @@ package main
 import (
 	"encoding/json"
 	"errors"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,10 +14,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xi0/snappymail/go-backend/internal/account"
 	"github.com/xi0/snappymail/go-backend/internal/appctx"
 	"github.com/xi0/snappymail/go-backend/internal/config"
+	"github.com/xi0/snappymail/go-backend/internal/cryptox"
+	"github.com/xi0/snappymail/go-backend/internal/domain"
 	"github.com/xi0/snappymail/go-backend/internal/httpx"
 	"github.com/xi0/snappymail/go-backend/internal/logx"
+	"github.com/xi0/snappymail/go-backend/internal/plugin"
 	"github.com/xi0/snappymail/go-backend/internal/web"
 )
 
@@ -668,5 +674,167 @@ func TestFormatFileSize(t *testing.T) {
 		if got := httpx.FormatFileSize(test.size, 2); got != test.want {
 			t.Errorf("FormatFileSize(%d) = %q, want %q", test.size, got, test.want)
 		}
+	}
+}
+
+// hookSpyPlugin is a build-time plugin that records the imap.* hooks, the Go
+// counterpart of the spy plugin the R2 acceptance check registers.
+type hookSpyPlugin struct {
+	observed []string
+}
+
+// Name is AbstractPlugin::Name().
+func (p *hookSpyPlugin) Name() string { return "imapspy" }
+
+// Version is AbstractPlugin::VERSION.
+func (p *hookSpyPlugin) Version() string { return "1.0" }
+
+// Description is AbstractPlugin::Description().
+func (p *hookSpyPlugin) Description() string { return "imap hook spy" }
+
+// UseLangs is AbstractPlugin::UseLangs().
+func (p *hookSpyPlugin) UseLangs() bool { return false }
+
+// ConfigMap is AbstractPlugin::configMapping().
+func (p *hookSpyPlugin) ConfigMap() []*plugin.Property { return nil }
+
+// FilterAppDataPluginSection is AbstractPlugin::FilterAppDataPluginSection().
+func (p *hookSpyPlugin) FilterAppDataPluginSection(bool, bool, map[string]any) {}
+
+// Init is AbstractPlugin::Init(): observe every imap.* hook the port fires.
+func (p *hookSpyPlugin) Init(env plugin.Env) {
+	for _, name := range []string{
+		"imap.before-connect",
+		"imap.after-connect",
+		"imap.before-login",
+		"imap.after-login",
+	} {
+		hook := name
+		env.AddHook(hook, func(args ...any) {
+			p.observed = append(p.observed, hook)
+		})
+	}
+}
+
+// has reports whether the hook was observed.
+func (p *hookSpyPlugin) has(name string) bool {
+	for _, observed := range p.observed {
+		if observed == name {
+			return true
+		}
+	}
+	return false
+}
+
+// newHookSpyManager builds the plugin manager of the spy plugin.
+func newHookSpyManager(t *testing.T, spy *hookSpyPlugin) *plugin.Manager {
+	t.Helper()
+
+	return plugin.New(plugin.Options{
+		Version:     "0.0.0",
+		Salt:        "salt",
+		PluginsPath: filepath.Join(t.TempDir(), "plugins"),
+		ConfigPath:  filepath.Join(t.TempDir(), "configs"),
+		Enabled:     true,
+		EnabledList: "imapspy",
+		Registry:    []plugin.Factory{func() plugin.Plugin { return spy }},
+		Crypt:       cryptox.New("salt", "0.0.0", cryptox.DefaultCipher),
+	})
+}
+
+// TestNewAppDataWiresTheMessageStreamer checks revision R2: newAppData() hands
+// the ?/Raw message endpoints a streamer factory, so an inline image, an .eml
+// download and "view as plain" stop answering "False result".
+func TestNewAppDataWiresTheMessageStreamer(t *testing.T) {
+	root := t.TempDir()
+
+	tree, err := resolveInstallTree(options{root: root, version: "0.0.0"})
+	if nil != err {
+		t.Fatalf("resolveInstallTree: %v", err)
+	}
+
+	appData, _, _, _ := newAppData(tree, nil, nil, httpx.WebPaths{
+		Version:     tree.version,
+		VersionRoot: tree.versionRoot,
+	})
+
+	// A guest request still gets the mail layer: Connect() reports the missing
+	// account later, which is the "False result" ServiceRaw() logs in PHP.
+	streamer := appData.MessageStreamer(
+		httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/?/Raw/", nil))
+	if nil == streamer {
+		t.Fatal("service.Options.NewMessageStreamer is not wired, ?/Raw cannot stream a message part")
+	}
+
+	// Without a session the streamer reports false instead of streaming.
+	called := false
+	if streamer.MessageMimeStream(func(io.ReadSeeker, string, string, string) {
+		called = true
+	}, "INBOX", 1, "1") {
+		t.Error("a guest streamer must report false")
+	}
+	if called {
+		t.Error("a guest streamer must not stream a part")
+	}
+}
+
+// TestIMAPLoginCheckRunsThePluginHooks checks revision R2: the credential check
+// of DoLogin/?/Sso/DoAccountSetup passes the plugin manager, so the imap.* hooks
+// fire in the shipped binary. imap.before-connect runs before the socket is
+// opened, so a closed port is enough to observe it.
+func TestIMAPLoginCheckRunsThePluginHooks(t *testing.T) {
+	spy := &hookSpyPlugin{}
+	manager := newHookSpyManager(t, spy)
+
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if nil != err {
+		t.Fatalf("listen: %v", err)
+	}
+	port := listener.Addr().(*net.TCPAddr).Port
+	_ = listener.Close()
+
+	domainConfig := domain.New("example.com", domain.Defaults{})
+	domainConfig.IMAP.Host = "127.0.0.1"
+	domainConfig.IMAP.Port = port
+	domainConfig.IMAP.Type = domain.SecurityNone
+	domainConfig.IMAP.Timeout = 1
+
+	target := account.NewAccount()
+	target.SetCredentials(domainConfig, "user@example.com", "user@example.com", "secret", "", "")
+
+	if err := imapLoginCheck(nil, nil, manager)(target); nil == err {
+		t.Fatal("a connection to a closed port must fail")
+	}
+
+	if !spy.has("imap.before-connect") {
+		t.Errorf("imap.before-connect did not fire: %v", spy.observed)
+	}
+	// The connection failed, so the after-login hook must not claim success.
+	if spy.has("imap.after-login") {
+		t.Errorf("imap.after-login must not fire without a login: %v", spy.observed)
+	}
+
+	// plugins.enable = Off (a disabled manager) runs exactly the pre-R2 path.
+	disabled := plugin.New(plugin.Options{
+		Version:     "0.0.0",
+		Enabled:     false,
+		EnabledList: "imapspy",
+		Registry:    []plugin.Factory{func() plugin.Plugin { return spy }},
+	})
+	if err := imapLoginCheck(nil, nil, disabled)(target); nil == err {
+		t.Fatal("a connection to a closed port must fail")
+	}
+	if 1 != len(spy.observed) {
+		t.Errorf("a disabled plugin manager must run no hook, got %v", spy.observed)
+	}
+}
+
+// TestAccountHooks checks the typed-nil guard of accountHooks().
+func TestAccountHooks(t *testing.T) {
+	if nil != accountHooks(nil) {
+		t.Error("a nil manager must yield nil hooks")
+	}
+	if nil == accountHooks(plugin.New(plugin.Options{Version: "0.0.0"})) {
+		t.Error("a manager must be handed out as hooks")
 	}
 }

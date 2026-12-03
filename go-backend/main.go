@@ -25,7 +25,12 @@
 // cmd/diffrecord (`make diff-record` / `make diff-test`). Revision R1 adds the
 // missing ?/Json login surface: DoLogin, DoLogout and DoResealCryptKey
 // (internal/handler/login.go) on the step 8 flow of internal/auth, and wires
-// the IMAP credential check into the login flow of ?/Sso as well.
+// the IMAP credential check into the login flow of ?/Sso as well. Revision R2
+// finishes the wiring of steps 12 and 14: ?/Raw streams message parts through
+// the per-request mail layer (service.Options.NewMessageStreamer, memoised by
+// service.AppData like Actions::$oMailClient) and the plugin manager is passed
+// as account.Hooks to every IMAP connection, so the imap.* and login.* hooks of
+// the ported plugins fire in the shipped binary.
 //
 // The pieces below are the ones the later steps need to stay compatible with:
 //
@@ -545,7 +550,7 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 	// Actions::MailClient() + initMailClientConnection().
 	newSession := appData.NewSession
 	options.Mail = func(w http.ResponseWriter, r *http.Request) handler.Mail {
-		return service.NewMail(w, r, newSession, appData.Config(), logger)
+		return service.NewMail(w, r, newSession, appData.Config(), accountHooks(pluginManager), logger)
 	}
 	// Actions\Messages::smtpSendMessage() + Account::SmtpConnectAndLogin().
 	// labs.smtp_show_server_errors is Smtp\Settings::$viewErrors.
@@ -576,7 +581,7 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 
 		// Account::ImapConnectAndLogin(): validates the credentials of an
 		// additional account in DoAccountSetup and the switch.
-		imapLogin := imapLoginCheck(application, logger)
+		imapLogin := imapLoginCheck(application, logger, pluginManager)
 
 		var imapConfig imapclient.Config
 		if nil != application {
@@ -585,7 +590,7 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 
 		// Actions\Accounts::DoAccountUnread(): the UNSEEN counter of the INBOX.
 		unread := func(target *account.Account) (int, error) {
-			client, err := imapclient.ConnectAndLogin(target, imapConfig, nil, logger)
+			client, err := imapclient.ConnectAndLogin(target, imapConfig, accountHooks(pluginManager), logger)
 			if nil != err {
 				return 0, err
 			}
@@ -599,9 +604,12 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 		}
 
 		return service.NewAccounts(authenticator, service.AccountsOptions{
-			Config:           appData.Config(),
-			Logger:           logger,
-			Settings:         appData.Settings(),
+			Config:   appData.Config(),
+			Logger:   logger,
+			Settings: appData.Settings(),
+			// Plugins\Manager (step 28): the login.* hooks of DoAccountSetup
+			// (revision R2), which used to only fire in the package tests.
+			Plugins:          accountHooks(pluginManager),
 			Storage:          appData.StorageProvider(),
 			ValidateLanguage: func(language string) string { return appData.ValidateLanguage(language, false) },
 			IMAPLogin:        imapLogin,
@@ -712,21 +720,38 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 // path — DoLogin (R1), the ?/Sso hash, DoAccountSetup and the account switch —
 // so a stale stored password is refused with AuthError (102) like PHP.
 //
+// The plugin manager is passed on as account.Hooks (revision R2), so the
+// imap.* connect/login hooks fire outside the package tests as well.
+//
 // A nil application uses the client defaults, which is what an unconfigured
 // installation amounts to (nothing can be connected then anyway).
-func imapLoginCheck(application *config.Application, logger *logx.Logger) func(*account.Account) error {
+func imapLoginCheck(
+	application *config.Application,
+	logger *logx.Logger,
+	plugins *plugin.Manager,
+) func(*account.Account) error {
 	var imapConfig imapclient.Config
 	if nil != application {
 		imapConfig = application
 	}
 
 	return func(target *account.Account) error {
-		client, err := imapclient.ConnectAndLogin(target, imapConfig, nil, logger)
+		client, err := imapclient.ConnectAndLogin(target, imapConfig, accountHooks(plugins), logger)
 		if nil != err {
 			return err
 		}
 		return client.Close()
 	}
+}
+
+// accountHooks adapts the plugin manager to account.Hooks. A typed-nil
+// *plugin.Manager would be a non-nil interface (and panic on the first hook), so
+// an absent manager stays a nil hook collection, which runs nothing.
+func accountHooks(manager *plugin.Manager) account.Hooks {
+	if nil == manager {
+		return nil
+	}
+	return manager
 }
 
 // newAppData builds the AppData/AdminAppData endpoints (step 10) on top of the
@@ -887,10 +912,19 @@ func newAppData(
 		// Capa.GnuPG and the admin panel's "gnupg" field.
 		GnuPGVersion: pgp.EngineVersion(),
 		NewSession:   newSession,
+		// The streamer the ?/Raw message endpoints read a MIME part from:
+		// MailClient()->MessageMimeStream() on the mail layer of the request
+		// (revision R2). AppData memoises it per request, so one request opens
+		// one IMAP connection, like Actions::$oMailClient. A failed connect
+		// reports false, which is the "False result" a guest gets in PHP.
+		NewMessageStreamer: func(w http.ResponseWriter, r *http.Request) service.MessageStreamer {
+			return service.NewMail(w, r, newSession, cfg, accountHooks(pluginManager), logger)
+		},
 		// Account::ImapConnectAndLogin(): the credential check of DoLogin (R1)
 		// and of the ?/Sso hash, which would otherwise log a user in without
-		// validating the stored password.
-		IMAPLogin: imapLoginCheck(cfg, logger),
+		// validating the stored password. The plugin manager runs the imap.*
+		// hooks of that connection (revision R2).
+		IMAPLogin: imapLoginCheck(cfg, logger, pluginManager),
 		// The ?/CspReport logger (SnappyMail\HTTP\CSP::logReport()). A nil
 		// logger must stay a nil *logx.Logger, not a typed nil interface.
 		Logger: logger,

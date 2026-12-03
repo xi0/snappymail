@@ -8,8 +8,11 @@ package service
 // folder/uid/file identifier is trusted (Actions::decodeRawKey()).
 //
 // The message-part branches need MailSo\Mail\MailClient->MessageMimeStream()
-// (step 14), so they run behind the MessageStreamer interface; the account
-// background and the uploaded-file branches are fully implemented here.
+// (step 14), so they run behind the MessageStreamer interface, which the
+// per-request mail layer (service.Mail) provides: revision R2 wires the factory
+// in main.go, so an inline image, an .eml download or a "view as plain" streams
+// from the real mailbox. The account background and the uploaded-file branches
+// are fully implemented here.
 
 import (
 	"bytes"
@@ -34,14 +37,17 @@ import (
 	"github.com/xi0/snappymail/go-backend/internal/appctx"
 	"github.com/xi0/snappymail/go-backend/internal/cryptox"
 	"github.com/xi0/snappymail/go-backend/internal/httpx"
+	"github.com/xi0/snappymail/go-backend/internal/logx"
 	"github.com/xi0/snappymail/go-backend/internal/mime"
 	"github.com/xi0/snappymail/go-backend/internal/storage"
 	"github.com/xi0/snappymail/go-backend/internal/web"
 )
 
 // MessageStreamer is the MailSo\Mail\MailClient->MessageMimeStream() surface the
-// Raw message endpoints need. Step 14 wires the real client; a nil value makes
-// the message branches report "not found", exactly like an unreachable mailbox.
+// Raw message endpoints need. main.go wires the request's mail layer
+// (service.Mail, which satisfies it) through Options.NewMessageStreamer; a nil
+// value makes the message branches report "not found", exactly like an
+// unreachable mailbox.
 type MessageStreamer interface {
 	// MessageMimeStream calls handler with the stream of one MIME part and
 	// reports whether the part was found.
@@ -62,6 +68,10 @@ var (
 	// rawSpacePattern is the '/[\s]+/u' collapse of StripSpaces().
 	rawSpacePattern = regexp.MustCompile(`\s+`)
 )
+
+// rawLogCategory is the log category of the ServiceRaw() failure lines. PHP
+// passes no category to logWrite() there, which lands on the SERVICE log.
+const rawLogCategory = "SERVICE"
 
 // Raw is ServiceActions::ServiceRaw(): dispatch ?/Raw/<Action>/<RawKey>.
 func (a *AppData) Raw(w http.ResponseWriter, r *http.Request, route *web.Route) bool {
@@ -117,11 +127,14 @@ func (a *AppData) Raw(w http.ResponseWriter, r *http.Request, route *web.Route) 
 	return true
 }
 
-// rawLog writes a raw failure line, like Actions::logWrite() of ServiceRaw().
+// rawLog writes a raw failure line, the "logWrite($sRawError, LOG_ERR)" of
+// ServiceRaw(): a 404 for a deleted message or a broken RawKey is otherwise
+// undiagnosable.
 func (a *AppData) rawLog(_ *http.Request, message string) {
-	// The per-request logger is not part of the AppData wiring yet; the message
-	// is kept for step 33 when raw logging is unified with the JSON logger.
-	_ = message
+	if nil == a || nil == a.options.Logger {
+		return
+	}
+	a.options.Logger.Write(message, logx.Error, rawLogCategory)
 }
 
 // rawSmart is Actions\Raw::rawSmart(): a message, a message attachment or a
@@ -169,11 +182,12 @@ func (a *AppData) rawSmart(w http.ResponseWriter, r *http.Request, rawKey string
 		return false
 	}
 
-	if nil == resolved || nil == a.options.MessageStreamer {
+	streamer := a.MessageStreamer(w, r)
+	if nil == resolved || nil == streamer {
 		return false
 	}
 
-	return a.options.MessageStreamer.MessageMimeStream(
+	return streamer.MessageMimeStream(
 		func(reader io.ReadSeeker, contentType, fileName, streamIndex string) {
 			a.rawStream(w, r, rawKey, reader, contentType, fileName, streamIndex,
 				contentTypeIn, fileNameIn, download, thumbnail, isRange, rangeStart, rangeEnd)
@@ -225,16 +239,18 @@ func (a *AppData) rawViewAsPlain(w http.ResponseWriter, r *http.Request, rawKey 
 		return false
 	}
 
-	if nil == resolved || nil == a.options.MessageStreamer {
-		return false
-	}
-
 	if a.verifyCacheByKey(w, r, rawKey) {
 		return true
 	}
+
+	streamer := a.MessageStreamer(w, r)
+	if nil == resolved || nil == streamer {
+		return false
+	}
+
 	w.Header().Set("Content-Type", "text/plain")
 
-	return a.options.MessageStreamer.MessageMimeStream(
+	return streamer.MessageMimeStream(
 		func(reader io.ReadSeeker, _, _, _ string) {
 			if nil == reader {
 				return
