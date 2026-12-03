@@ -137,7 +137,7 @@ func adminDispatcher(panel AdminPanel, config AdminConfig, appData map[string]an
 		Version:    "0.0.0",
 		AdminPanel: func(Session) AdminPanel { return panel },
 		Config:     config,
-		AppData: func(http.ResponseWriter, *http.Request, bool) map[string]any {
+		AppData: func(http.ResponseWriter, *http.Request, Session, bool) map[string]any {
 			return appData
 		},
 	})

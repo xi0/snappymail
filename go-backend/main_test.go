@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xi0/snappymail/go-backend/internal/appctx"
 	"github.com/xi0/snappymail/go-backend/internal/config"
 	"github.com/xi0/snappymail/go-backend/internal/httpx"
 	"github.com/xi0/snappymail/go-backend/internal/logx"
@@ -301,8 +302,87 @@ func TestNewHandlerServesJSONDispatcher(t *testing.T) {
 	}
 }
 
-func TestNewHandlerServesAppData(t *testing.T) {
+// TestNewHandlerReachesTheR1LoginActions checks the wiring of revision R1: the
+// shipped binary must dispatch Login, Logout and ResealCryptKey instead of
+// answering UnknownError (999), which is what made the webmail inaccessible.
+func TestNewHandlerReachesTheR1LoginActions(t *testing.T) {
 	root := t.TempDir()
+
+	tree, err := resolveInstallTree(options{root: root, version: "0.0.0"})
+	if nil != err {
+		t.Fatalf("resolveInstallTree: %v", err)
+	}
+
+	logger, err := newLogger(options{
+		logLevel:    int(logx.Warning),
+		logFile:     "stderr",
+		logTimeZone: "UTC",
+	}, tree)
+	if nil != err {
+		t.Fatalf("newLogger: %v", err)
+	}
+
+	application, err := loadApplication(tree, logger)
+	if nil != err {
+		t.Fatalf("loadApplication: %v", err)
+	}
+	// A failed login sleeps for login.fault_delay (Actions::loginErrorDelay());
+	// the delay itself is covered by internal/auth.
+	application.Set("login", "fault_delay", 0)
+
+	handler := newHandler(tree, logger, application)
+
+	// GET (no body) skips the XToken check, so the action itself is reached. The
+	// install tree has no domain configuration, so the login is refused with
+	// DomainNotAllowed (109) — anything but UnknownError proves it ran.
+	response := serveJSON(t, handler, "/?/Json/0/Login/")
+	if "Login" != response["Action"] {
+		t.Errorf("Action = %v, want Login", response["Action"])
+	}
+	if code := jsonCode(response); appctx.UnknownError == code {
+		t.Errorf("code = %d, the Login action is not wired", code)
+	}
+
+	// DoLogout clears the (empty) session and answers TrueResponse.
+	response = serveJSON(t, handler, "/?/Json/0/Logout/")
+	if "Logout" != response["Action"] || true != response["Result"] {
+		t.Errorf("Logout = %v", response)
+	}
+
+	// DoResealCryptKey needs the main account: a guest gets InvalidToken (101).
+	response = serveJSON(t, handler, "/?/Json/0/ResealCryptKey/")
+	if code := jsonCode(response); appctx.InvalidToken != code {
+		t.Errorf("ResealCryptKey code = %d, want %d", code, appctx.InvalidToken)
+	}
+}
+
+// serveJSON runs a ?/Json request through the handler and decodes the envelope.
+func serveJSON(t *testing.T, handler http.Handler, target string) map[string]any {
+	t.Helper()
+
+	recorder := httptest.NewRecorder()
+	handler.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, target, nil))
+
+	if http.StatusOK != recorder.Code {
+		t.Fatalf("GET %s = %d", target, recorder.Code)
+	}
+
+	var response map[string]any
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); nil != err {
+		t.Fatalf("GET %s is not JSON (%v): %s", target, err, recorder.Body.String())
+	}
+	return response
+}
+
+// jsonCode returns the notification code of an envelope (0 when absent).
+func jsonCode(response map[string]any) int {
+	if value, ok := response["code"].(float64); ok {
+		return int(value)
+	}
+	return 0
+}
+
+func TestNewHandlerServesAppData(t *testing.T) {	root := t.TempDir()
 
 	tree, err := resolveInstallTree(options{root: root, version: "0.0.0"})
 	if nil != err {

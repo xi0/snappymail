@@ -362,16 +362,21 @@ func TestLogoutSkipsTheTokenCheck(t *testing.T) {
 	session := &fakeSession{token: "tok"}
 	dispatcher := newTestDispatcher(session, nil, nil)
 
-	// No token at all, but Logout is exempt and reaches the (unregistered)
-	// action, so the response is the UnknownError instead of InvalidToken.
+	// No token at all, but Logout is exempt and reaches the (registered, R1)
+	// action, so the request is not refused with InvalidToken.
 	response := serve(t, dispatcher,
 		postJSON("/?/Json/0/", `{"Action":"Logout"}`), nonAdminRoute("0"))
 
+	if "Logout" != response["Action"] {
+		t.Errorf("Action = %v", response["Action"])
+	}
 	if appctx.InvalidToken == codeOf(response) {
 		t.Error("Logout must skip the token check")
 	}
-	if appctx.UnknownError != codeOf(response) {
-		t.Errorf("code = %v, want %d", response["code"], appctx.UnknownError)
+	// Without a login flow wired there is nothing to clear, but the action still
+	// answers TrueResponse like Actions\User::DoLogout().
+	if true != response["Result"] {
+		t.Errorf("Result = %v, want true", response["Result"])
 	}
 }
 

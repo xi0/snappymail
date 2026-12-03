@@ -55,6 +55,14 @@ type Session interface {
 // real authenticator here; a nil factory disables the session.
 type SessionFactory func(w http.ResponseWriter, r *http.Request) Session
 
+// AppDataFactory builds Actions::AppData() for the request.
+//
+// The session the action ran on is handed in, because DoLogin and DoAdminLogin
+// build the document from the account they just logged in: the cookies of that
+// login are in the response and not in the request yet, so any other session
+// instance would render the guest state.
+type AppDataFactory func(w http.ResponseWriter, r *http.Request, session Session, admin bool) map[string]any
+
 // Admin is the admin session surface of Actions\Admin::IsAdminLoggined(); step
 // 27 provides the real implementation.
 type Admin interface {
@@ -129,9 +137,13 @@ type Options struct {
 	// login/logout the admin actions need). When set it takes precedence over
 	// Admin, because the admin state lives in the request cookies and cache.
 	AdminPanel AdminPanelFactory
-	// AppData builds Actions::AppData() for the request; DoAdminLogin returns
-	// the admin document. A nil builder makes DoAdminLogin report false.
-	AppData func(w http.ResponseWriter, r *http.Request, admin bool) map[string]any
+	// Login builds the per-request login flow of DoLogin/DoLogout (R1): the
+	// step 8 credential path on the request's authenticator.
+	Login LoginFactory
+	// AppData builds Actions::AppData() for the request; DoLogin returns the
+	// user document and DoAdminLogin the admin one. A nil builder makes both
+	// report false.
+	AppData AppDataFactory
 	// Domains is DomainProvider(): the admin domain CRUD (step 27).
 	Domains *domain.Provider
 	// PrivateData is APP_PRIVATE_DATA (admin_password.txt).
@@ -210,7 +222,8 @@ type Dispatcher struct {
 	newSession    SessionFactory
 	admin         Admin
 	adminPanel    AdminPanelFactory
-	appData       func(w http.ResponseWriter, r *http.Request, admin bool) map[string]any
+	newLogin      LoginFactory
+	appData       AppDataFactory
 	domains       *domain.Provider
 	privateData   string
 	adminLanguage func(language string) string
@@ -246,6 +259,7 @@ func NewDispatcher(options Options) *Dispatcher {
 		newSession:    options.Session,
 		admin:         options.Admin,
 		adminPanel:    options.AdminPanel,
+		newLogin:      options.Login,
 		appData:       options.AppData,
 		domains:       options.Domains,
 		privateData:   options.PrivateData,
@@ -281,6 +295,7 @@ func NewDispatcher(options Options) *Dispatcher {
 	}
 
 	RegisterSystem(dispatcher)
+	RegisterLogin(dispatcher)
 	RegisterFolders(dispatcher)
 	RegisterMessages(dispatcher)
 	RegisterMessageActions(dispatcher)

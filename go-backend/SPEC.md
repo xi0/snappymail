@@ -378,8 +378,8 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   `login.fault_delay` sleep; `sign_me_auto`; language persisting on login; `DoLogin`/`DoLogout`/`DoSso`.
 * Done when: `DoLogin` returns the same AppData payload as PHP for a valid account and 102 for a bad password
   (after the configured delay); sign-me cookie survives a restart and is refreshed.
-* Status: the flow itself is ported and tested (`internal/auth`), but it has no `?/Json` entry point, so the
-  shipped binary cannot log in — see [R1](#r1--login-logout-and-resealcryptkey-on-the-json-service).
+* Status: the flow itself is ported and tested (`internal/auth`); the `?/Json` entry point is provided by
+  [R1](#r1--login-logout-and-resealcryptkey-on-the-json-service) (`internal/handler/login.go`).
 
 #### Step 9 — JSON service dispatch
 * Goal: the generic `?/Json` entry point with plugins and hooks.
@@ -809,6 +809,17 @@ own acceptance check — and none of them may "fix" a PHP quirk.
   for the correct passphrase and 111 for a wrong one; `?/Sso` with a valid hash still logs in and with an
   invalid stored password now answers 102 instead of silently succeeding. All of these are added to the
   differential harness by R4.
+* **Status: implemented** (`internal/handler/login.go`, `internal/service/login.go`, wiring in `main.go`).
+  Two implementation notes, both forced by the "same authenticator" requirement above:
+  * `LoginFactory` is `func(w http.ResponseWriter, r *http.Request, session Session) LoginFlow`. The flow writes
+    its cookies to the response and needs the request host for `login.determine_user_domain`/`AuthLog`, exactly
+    like `ServiceSso` — so `service.AppData.NewLogin()` builds it on the action's `*auth.Authenticator` (writer
+    from the authenticator, request from its `cryptox.Jar`, see `Jar.Request()`), not on a session rebuilt from
+    the request cookies.
+  * `handler.Options.AppData` is now `AppDataFactory func(w, r, session Session, admin bool) map[string]any`, so
+    `DoLogin`/`DoAdminLogin` render the document from that same session. Nothing else changed: no new cookie
+    names, storage keys or notification codes, and `?/Sso` shares the one construction path
+    (`AppData.loginFlow()`).
 
 #### R2 — MessageStreamer and the IMAP plugin hooks in main.go
 

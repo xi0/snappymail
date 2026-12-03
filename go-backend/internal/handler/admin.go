@@ -98,12 +98,14 @@ func (c *Context) adminConfig() AdminConfig {
 	return config
 }
 
-// buildAppData is Actions::AppData() for the request (nil when unwired).
+// buildAppData is Actions::AppData() for the request (nil when unwired). The
+// request session is handed over, so DoLogin/DoAdminLogin render the account
+// and cookies the action just produced.
 func (c *Context) buildAppData(admin bool) map[string]any {
 	if nil == c || nil == c.dispatcher || nil == c.dispatcher.appData {
 		return nil
 	}
-	return c.dispatcher.appData(c.Response, c.Request, admin)
+	return c.dispatcher.appData(c.Response, c.Request, c.session, admin)
 }
 
 // doAdminLogin is ActionsAdmin::DoAdminLogin().

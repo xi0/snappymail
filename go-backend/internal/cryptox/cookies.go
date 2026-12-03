@@ -66,6 +66,19 @@ func NewJar(request *http.Request, options CookieOptions) *Jar {
 	}
 }
 
+// Request is the request the jar reads its cookies from, or nil when the jar was
+// built without one.
+//
+// It lets a request-scoped component that is only handed the cookie jar reach
+// the request itself; the login flow of ?/Json (R1) needs the host for
+// login.determine_user_domain and the auth log.
+func (j *Jar) Request() *http.Request {
+	if nil == j {
+		return nil
+	}
+	return j.request
+}
+
 // phpSameSite maps security.cookie_samesite onto net/http's mode. Like PHP, an
 // empty value sends no SameSite attribute; an unknown value is treated the same
 // way (PHP 8 rejects it, but the configuration default is always valid).

@@ -164,6 +164,11 @@ type Options struct {
 	// GnuPGVersion is PGP\GnuPG::getEngineInfo()['version'] (step 25); "" means
 	// the binary is not available and drops the GnuPG capability.
 	GnuPGVersion string
+	// IMAPLogin is Account::ImapConnectAndLogin(): it validates the credentials
+	// the login flow builds, i.e. DoLogin (R1) and the ?/Sso hash. A nil
+	// callback skips the check, which leaves a stale stored password able to log
+	// in (the pre-R1 behaviour of ?/Sso).
+	IMAPLogin func(target *account.Account) error
 	// PdoDrivers is Pdo\Base::getAvailableDrivers(); nil reports a build
 	// without contact database drivers.
 	PdoDrivers []string

@@ -44,7 +44,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/xi0/snappymail/go-backend/internal/account"
 	"github.com/xi0/snappymail/go-backend/internal/auth"
 	"github.com/xi0/snappymail/go-backend/internal/cryptox"
 	"github.com/xi0/snappymail/go-backend/internal/httpclient"
@@ -168,6 +167,10 @@ func (a *AppData) Sso(w http.ResponseWriter, r *http.Request, _ *web.Route) bool
 // session, so ServiceSso() reuses exactly the cookie/account stack of the
 // AppData and Json endpoints.
 //
+// It is the thin alias of NewLogin() (login.go) for the one endpoint that has
+// the writer/request pair at hand; the ?/Json actions build the same flow from
+// the session they already resolved.
+//
 // The result is nil without a session: there is no account to log in to and no
 // cookie jar to write the login cookies to.
 func (a *AppData) newLogin(w http.ResponseWriter, r *http.Request) *auth.Login {
@@ -176,47 +179,7 @@ func (a *AppData) newLogin(w http.ResponseWriter, r *http.Request) *auth.Login {
 		return nil
 	}
 
-	authenticator := session.Authenticator
-
-	// Actions::SettingsProvider(): DoSso() persists AdditionalOptions.language.
-	// The provider only has to be a SettingsStore; a Load-only provider leaves
-	// the language unpersisted, like a missing settings provider in PHP.
-	settings, _ := a.options.Settings.(auth.SettingsStore)
-
-	// A typed-nil *logx.Logger would be a non-nil auth.Logger and panic on the
-	// first log line, so it is only set when usable.
-	var logger auth.Logger
-	if nil != a.options.Logger {
-		logger = a.options.Logger
-	}
-
-	// Plugins\Manager (step 28): the login.success hook, which the CalDAV plugin
-	// uses to store its "calendar_sync" configuration (step 29). A typed-nil
-	// manager would be a non-nil interface, so it is only set when usable.
-	var hooks account.Hooks
-	if nil != a.options.Plugins {
-		hooks = a.options.Plugins
-	}
-
-	host := ""
-	if nil != r {
-		host = r.Host
-	}
-
-	return &auth.Login{
-		Context:          authenticator.Context,
-		Session:          authenticator,
-		Config:           a.config(),
-		Logger:           logger,
-		Plugins:          hooks,
-		Host:             httpx.Host(r, false, true),
-		HTTPHost:         host,
-		Settings:         settings,
-		ValidateLanguage: func(language string) string { return a.validateLanguage(language, "", false) },
-		Cache:            a.options.Cache,
-		ClientIP:         httpx.ClientIP(r,
-			a.config().GetBool("labs", "http_client_ip_check_proxy", false)),
-	}
+	return a.loginFlow(session.Authenticator, r)
 }
 
 // CspReport is ServiceActions::ServiceCspReport() /

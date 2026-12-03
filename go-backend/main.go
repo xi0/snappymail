@@ -22,7 +22,10 @@
 // hook with nonce injection, the real ETag/304 handling of Css/Lang/Plugins/Raw/
 // ProxyExternal (internal/service/cache.go) and the security.max_sys_getloadavg
 // 503 guard. The differential harness lives in internal/diffharness and
-// cmd/diffrecord (`make diff-record` / `make diff-test`).
+// cmd/diffrecord (`make diff-record` / `make diff-test`). Revision R1 adds the
+// missing ?/Json login surface: DoLogin, DoLogout and DoResealCryptKey
+// (internal/handler/login.go) on the step 8 flow of internal/auth, and wires
+// the IMAP credential check into the login flow of ?/Sso as well.
 //
 // The pieces below are the ones the later steps need to stay compatible with:
 //
@@ -571,19 +574,13 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 	options.Accounts = func(session handler.Session) handler.Accounts {
 		authenticator, _ := session.(*auth.Authenticator)
 
+		// Account::ImapConnectAndLogin(): validates the credentials of an
+		// additional account in DoAccountSetup and the switch.
+		imapLogin := imapLoginCheck(application, logger)
+
 		var imapConfig imapclient.Config
 		if nil != application {
 			imapConfig = application
-		}
-
-		// auth.Login.IMAPLogin is Account::ImapConnectAndLogin(); it validates the
-		// credentials of an additional account in DoAccountSetup and the switch.
-		imapLogin := func(target *account.Account) error {
-			client, err := imapclient.ConnectAndLogin(target, imapConfig, nil, logger)
-			if nil != err {
-				return err
-			}
-			return client.Close()
 		}
 
 		// Actions\Accounts::DoAccountUnread(): the UNSEEN counter of the INBOX.
@@ -665,22 +662,71 @@ func newHandler(tree installTree, logger *logx.Logger, application *config.Appli
 		}
 		return service.NewAdmin(adminOptions)
 	}
-	// Actions::AppData(true) is the result of DoAdminLogin; the admin session is
-	// already logged in, so the synthetic session reports it.
-	options.AppData = func(w http.ResponseWriter, r *http.Request, admin bool) map[string]any {
-		session := appData.NewSession(w, r)
-		if nil == session {
-			session = &service.Session{Request: r, Response: w}
+	// Actions\User::DoLogin()/DoLogout() and Actions\UserAuth::DoResealCryptKey()
+	// (R1): the login flow of step 8 on the authenticator of the request, so the
+	// account it sets and the cookies it seals are the ones AppData (below) and
+	// the next request see.
+	options.Login = func(session handler.Session) handler.LoginFlow {
+		authenticator, _ := session.(*auth.Authenticator)
+		if nil == authenticator {
+			return nil
+		}
+		login := appData.NewLogin(authenticator)
+		if nil == login {
+			return nil
+		}
+		return login
+	}
+	// Actions::AppData() is the result of DoLogin and DoAdminLogin; the document
+	// is built from the *same* session/authenticator the action ran on, because
+	// the cookies of a login are written to the response and the request does not
+	// carry them yet. The admin gate is already passed, so the synthetic session
+	// reports it.
+	options.AppData = func(
+		w http.ResponseWriter,
+		r *http.Request,
+		session handler.Session,
+		admin bool,
+	) map[string]any {
+		appSession := appData.NewSession(w, r)
+		if nil == appSession {
+			appSession = &service.Session{Request: r, Response: w}
+		}
+		if authenticator, ok := session.(*auth.Authenticator); ok && nil != authenticator {
+			appSession.Authenticator = authenticator
+			appSession.Jar = authenticator.Cookies
 		}
 		if admin {
-			session.AdminLoggedIn = true
+			appSession.AdminLoggedIn = true
 		}
-		return appData.Build(admin, session)
+		return appData.Build(admin, appSession)
 	}
 
 	router.Register("Json", handler.NewDispatcher(options).Serve)
 
 	return router
+}
+
+// imapLoginCheck is Account::ImapConnectAndLogin() as the auth.Login.IMAPLogin
+// callback: connect, log in, close. It validates the credentials of every login
+// path — DoLogin (R1), the ?/Sso hash, DoAccountSetup and the account switch —
+// so a stale stored password is refused with AuthError (102) like PHP.
+//
+// A nil application uses the client defaults, which is what an unconfigured
+// installation amounts to (nothing can be connected then anyway).
+func imapLoginCheck(application *config.Application, logger *logx.Logger) func(*account.Account) error {
+	var imapConfig imapclient.Config
+	if nil != application {
+		imapConfig = application
+	}
+
+	return func(target *account.Account) error {
+		client, err := imapclient.ConnectAndLogin(target, imapConfig, nil, logger)
+		if nil != err {
+			return err
+		}
+		return client.Close()
+	}
 }
 
 // newAppData builds the AppData/AdminAppData endpoints (step 10) on top of the
@@ -841,6 +887,10 @@ func newAppData(
 		// Capa.GnuPG and the admin panel's "gnupg" field.
 		GnuPGVersion: pgp.EngineVersion(),
 		NewSession:   newSession,
+		// Account::ImapConnectAndLogin(): the credential check of DoLogin (R1)
+		// and of the ?/Sso hash, which would otherwise log a user in without
+		// validating the stored password.
+		IMAPLogin: imapLoginCheck(cfg, logger),
 		// The ?/CspReport logger (SnappyMail\HTTP\CSP::logReport()). A nil
 		// logger must stay a nil *logx.Logger, not a typed nil interface.
 		Logger: logger,
