@@ -9,6 +9,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,9 +26,19 @@ type Server struct {
 	// URL is the base URL ("http://127.0.0.1:<port>").
 	URL string
 
-	command *exec.Cmd
-	log     *bytes.Buffer
-	tempDir string
+	command  *exec.Cmd
+	log      *bytes.Buffer
+	tempDir  string
+	cleanups []func()
+}
+
+// Adopt registers a cleanup Stop runs after the backend was terminated: the
+// prepared install tree and data folder of a backend the harness started.
+func (s *Server) Adopt(cleanup func()) {
+	if nil == s || nil == cleanup {
+		return
+	}
+	s.cleanups = append(s.cleanups, cleanup)
 }
 
 // Log is the captured standard output/error of the backend.
@@ -64,6 +75,11 @@ func (s *Server) Stop() {
 	if "" != s.tempDir {
 		_ = os.RemoveAll(s.tempDir)
 	}
+
+	for _, cleanup := range s.cleanups {
+		cleanup()
+	}
+	s.cleanups = nil
 }
 
 // ModuleRoot is the go-backend module directory of this package.
@@ -133,9 +149,9 @@ func StartGo(moduleRoot, root, data string) (*Server, error) {
 
 // StartPHP runs a PHP backend through the built-in development server.
 //
-// The repository's include.php points APP_DATA_FOLDER_PATH at an absolute path,
-// so this only works when that folder is writable; the caller is expected to
-// fall back to a Go-only recording when it fails.
+// root has to be a `php -S`-servable install tree: PreparePHPInstallTree()
+// copies the version root and writes the include.php that points
+// APP_DATA_FOLDER_PATH at the prepared data folder.
 func StartPHP(root string) (*Server, error) {
 	phpPath, err := exec.LookPath("php")
 	if nil != err {
@@ -171,7 +187,8 @@ func StartPHP(root string) (*Server, error) {
 
 // waitReady polls the Ping endpoint until the backend answers.
 func (s *Server) waitReady() error {
-	client := replayClient()
+	jar, _ := cookiejar.New(nil)
+	client := replayClient(jar)
 	deadline := time.Now().Add(startupTimeout)
 
 	var lastErr error

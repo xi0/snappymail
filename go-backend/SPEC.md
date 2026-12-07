@@ -727,9 +727,10 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
 * Done when: `make diff-test` is green for every endpoint exercised by Steps 9–13 and 27–32; a CSP report POST
   is logged; a second request with `If-None-Match` yields `304` on `Css`/`Lang`/`Plugins`.
 * Status: the CSP hook, the ETag/`304` helpers, the `max_sys_getloadavg` guard and `make diff-record`/
-  `make diff-test` exist, but the committed fixture holds **Go recordings only** and covers 10 unauthenticated
-  requests, so the check is a regression test rather than a differential one — see
-  [R4](#r4--php-golden-recording-and-wider-step-33-coverage).
+  `make diff-test` exist. Revision R4 widened the committed recording to the twenty-two request groups of
+  [R4](#r4--php-golden-recording-and-wider-step-33-coverage) and turned the check into a name-indexed coverage
+  test; the committed fixture still holds **Go recordings only** (there is no PHP binary in this tree), so the
+  PHP column is recorded by `make diff-test-ci` in CI — see [R4](#r4--php-golden-recording-and-wider-step-33-coverage).
 
 ---
 
@@ -1016,6 +1017,41 @@ own acceptance check — and none of them may "fix" a PHP quirk.
   fixture and are asserted as "rejected with the documented message" instead.
 * **Done when:** `make diff-record-php && make diff-test` is green with a populated `php` column for every group
   above; deleting the `php` block of one case makes `diff-test` fail; CI runs both commands on every PR.
+* **Status: implemented** (`internal/diffharness/{cases,replay,coverage,datatree,install,normalize}.go`,
+  `cmd/diffrecord/main.go`, `Makefile`, `.github/workflows/go-backend.yml`). Implementation notes:
+  * `Step33Cases()` now lists 111 requests in twenty-two groups (Steps 2/8/9/10/11/12/13/15/16/17/18/19/20/21/22/23/24/27/29/30/31/32),
+    each with a `group` so a failure names the step, and with a `setup` sequence where a session is needed. The
+    fixture is indexed **by name** against that list, so a case the code adds is visible instead of silently
+    ignored, stale recordings are reported, and `CoverageProblems()` is what turns a Go-only fixture into a
+    failure. `make diff-test-ci` sets `SNAPPYMAIL_DIFF_STRICT=1`, which also refuses to write a recording.
+  * `Replay()` gives every measured case its own cookie jar and replays its `setup` first, so `AppData` → `Login`
+    → `Folders` works and an authenticated group no longer leaks into the guest cases that follow it. The
+    connection token of `AppData` is captured from the JSON body and echoed as **`X-SM-Token`** — the header
+    `static/js/boot.js` actually sets and `ServiceJson()` validates; the `X-SMTP-Token` spelling in the change
+    list above is a typo in this document and was *not* ported. `capture`/`{{name}}` placeholders chain a
+    response value into a later target or body (an upload into a `?/Raw` download), and `multipart` covers
+    `?/Upload`, `?/UploadContacts` and `?/UploadBackground`.
+  * Both backends replay against a **prepared** data folder (`WriteDataTree`: constant `SALT.php`, `INSTALLED`,
+    `configs/application.ini` with `login.fault_delay = 0` and a bcrypt admin password, the app default domain,
+    `domains/disabled`, the test domain and the `plugins/caldav` copy). The PHP side gets its own
+    `php -S`-servable tree (`PreparePHPInstallTree`) because this checkout's root `include.php` hardcodes
+    `APP_DATA_FOLDER_PATH`; `public_html/` only holds `translate.php`, so the SPEC's `-t ../public_html` is not
+    usable. The recorder starts `php -S`, or uses `PHP_URL`, and `-php`/`-require-php` now fail the run when the
+    recording is unusable (`-no-php` remains the explicit offline opt-in).
+  * Because the PHP column requires a PHP binary plus a mail server, the *mock* endpoints stay outside the
+    harness: they are passed in as `-imap/-smtp/-sieve/-caldav` (or `SNAPPYMAIL_DIFF_{IMAP,SMTP,SIEVE,CALDAV}`)
+    and written into the test domain of the prepared data folder. Without them the authenticated, admin and
+    CalDAV groups still record — both backends answer the same refusal — they just exercise less code.
+  * Normalisation gained the rules the new rows need: CalDAV `uid`/`etag` (the generated `event-…` uid), the
+    upload `tempName`/background `hash`, the R3 `cid:<md5>@<microtime>` ids, the zip RawKey (a `fileHash`
+    payload), `Plugins/0/…` plugin hashes, embedded `date`/`etag`/`last-modified` report lines, HTTP timestamps,
+    loopback `host:port` values and the Go wording of a socket error. Every **ETag** header is masked: both
+    variants (file validator, `Actions::etag()` over a cache key holding `Plugins\Manager::Hash()`) embed an
+    absolute install path, so they can never be equal across two installations.
+  * Deviations, noted rather than fixed: the committed fixture is a **Go recording only** (`phpBaseURL` empty)
+    because this tree has no PHP binary, so `diff-test` is green locally while `make diff-test-ci` — the CI job —
+    is what proves the PHP column; and the `?/Test` row's body is a digest of a report that embeds the headers of
+    the backend it probes, hence the date/etag masking above.
 
 #### Smaller follow-ups (not part of R1–R4)
 

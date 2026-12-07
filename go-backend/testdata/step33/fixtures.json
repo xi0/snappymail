@@ -1,11 +1,12 @@
 {
-  "generatedBy": "go test (bootstrap; run `make diff-record` to add the PHP side)",
+  "generatedBy": "go test (bootstrap; run `make diff-record-php` to add the PHP side)",
   "cases": [
     {
       "request": {
         "name": "ping",
         "method": "GET",
-        "target": "/?/Ping/0/"
+        "target": "/?/Ping/0/",
+        "group": "Step 2"
       },
       "go": {
         "status": 200,
@@ -28,7 +29,8 @@
       "request": {
         "name": "json-version",
         "method": "GET",
-        "target": "/?/Json/0/Version/"
+        "target": "/?/Json/0/Version/",
+        "group": "Step 9"
       },
       "go": {
         "status": 200,
@@ -46,9 +48,40 @@
     },
     {
       "request": {
-        "name": "appdata-guest",
+        "name": "json-unknown-action",
         "method": "GET",
-        "target": "/?/AppData/0/123456/"
+        "target": "/?/Json/0/NoSuchAction/",
+        "group": "Step 9"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"NoSuchAction\",\"ExceptionCode\":0,\"Result\":false,\"code\":999,\"epoch\":0,\"message\":\"UnknownError[999]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "json-invalid-body",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "\"not-an-object\"",
+        "group": "Step 9",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          }
+        ]
       },
       "go": {
         "status": 200,
@@ -64,14 +97,39 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "{\"Auth\":false,\"DevEmail\":\"\",\"DevPassword\":\"\",\"Plugins\":[],\"PluginsLink\":\"\",\"StaticLibsJs\":\"/snappymail/v/0.0.0/static/js/min/libs.min.js?v=0\",\"System\":{\"languages\":[\"ar\",\"be\",\"bg\",\"cs\",\"da\",\"de\",\"el\",\"en\",\"es\",\"et\",\"eu\",\"fa\",\"fi\",\"fr\",\"hu\",\"id\",\"is\",\"it\",\"ja\",\"ko\",\"lt\",\"lv\",\"nb\",\"nl\",\"pl\",\"pt\",\"pt-BR\",\"ro\",\"ru\",\"sk\",\"sl\",\"sv\",\"tr\",\"uk\",\"vi\",\"zh\",\"zh-TW\"],\"token\":\"TOKEN\",\"version\":\"0.0.0\",\"webPath\":\"/\",\"webVersionPath\":\"/snappymail/v/0.0.0/\"},\"Theme\":\"Gazellemail\",\"allowLanguagesOnLogin\":true,\"clientLanguage\":\"en\",\"language\":\"en\",\"loadingDescription\":\"SnappyMail\",\"signMe\":0,\"title\":\"SnappyMail Webmail\"}"
+        "body": "{\"Action\":\"Unknown\",\"ExceptionCode\":0,\"Result\":false,\"code\":903,\"epoch\":0,\"message\":\"InvalidInputArgument[903]\",\"messageAdditional\":\"Invalid request body\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "appdata-guest",
+        "method": "GET",
+        "target": "/?/AppData/0/123456/",
+        "group": "Step 10"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Auth\":false,\"DevEmail\":\"\",\"DevPassword\":\"\",\"Plugins\":[],\"PluginsLink\":\"Plugins/0/User/PLUGINHASH/\",\"StaticLibsJs\":\"/snappymail/v/0.0.0/static/js/min/libs.min.js?v=0\",\"System\":{\"languages\":[\"ar\",\"be\",\"bg\",\"cs\",\"da\",\"de\",\"el\",\"en\",\"es\",\"et\",\"eu\",\"fa\",\"fi\",\"fr\",\"hu\",\"id\",\"is\",\"it\",\"ja\",\"ko\",\"lt\",\"lv\",\"nb\",\"nl\",\"pl\",\"pt\",\"pt-BR\",\"ro\",\"ru\",\"sk\",\"sl\",\"sv\",\"tr\",\"uk\",\"vi\",\"zh\",\"zh-TW\"],\"token\":\"TOKEN\",\"version\":\"0.0.0\",\"webPath\":\"/\",\"webVersionPath\":\"/snappymail/v/0.0.0/\"},\"Theme\":\"Gazellemail\",\"allowLanguagesOnLogin\":true,\"clientLanguage\":\"en\",\"language\":\"en\",\"loadingDescription\":\"SnappyMail\",\"signMe\":0,\"title\":\"SnappyMail Webmail\"}"
       }
     },
     {
       "request": {
         "name": "admin-appdata-guest",
         "method": "GET",
-        "target": "/?/AdminAppData/0/123456/"
+        "target": "/?/AdminAppData/0/123456/",
+        "group": "Step 10"
       },
       "go": {
         "status": 200,
@@ -94,7 +152,8 @@
       "request": {
         "name": "lang-en",
         "method": "GET",
-        "target": "/?/Lang/0/App/en/0.0.0/"
+        "target": "/?/Lang/0/App/en/0.0.0/",
+        "group": "Step 11"
       },
       "go": {
         "status": 200,
@@ -102,7 +161,7 @@
           "cache-control": "private",
           "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
           "content-type": "application/javascript; charset=utf-8",
-          "etag": "\"c066864666283605f0e53e2d64cbc40f\"",
+          "etag": "ETAG",
           "expires": "DATE",
           "referrer-policy": "no-referrer",
           "server": "SnappyMail",
@@ -110,14 +169,39 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "sha256:c544fa57bf8aa977c21ff33d17e8cb42080b79d7ad4182ee2381b0c00d9ce96b"
+        "body": "sha256:e879a8bc77bf19a1171848dce43836cdeb8cabe176ac7135e62d0d85188a940a"
+      }
+    },
+    {
+      "request": {
+        "name": "lang-admin-en",
+        "method": "GET",
+        "target": "/?/Lang/0/Admin/en/0.0.0/",
+        "group": "Step 11"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "private",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/javascript; charset=utf-8",
+          "etag": "ETAG",
+          "expires": "DATE",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "sha256:7dcce423b34cb0877f0e6dc22554bc62b1a8f269e2873048bd929d053deb87e6"
       }
     },
     {
       "request": {
         "name": "css-json",
         "method": "GET",
-        "target": "/?/Css/0/User/-/Gazellemail/-/0/Hash/-/Json/"
+        "target": "/?/Css/0/User/-/Gazellemail/-/0/Hash/-/Json/",
+        "group": "Step 11"
       },
       "go": {
         "status": 200,
@@ -125,7 +209,7 @@
           "cache-control": "private",
           "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
           "content-type": "application/json; charset=utf-8",
-          "etag": "\"a16a4b4dac128c602445daa759826615\"",
+          "etag": "ETAG",
           "expires": "DATE",
           "referrer-policy": "no-referrer",
           "server": "SnappyMail",
@@ -133,14 +217,15 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "sha256:304a835ea0e0bbbe678ba163ad79662cb056e78f0f36dd19cb2f12041e8bd669"
+        "body": "sha256:897c8f7af6d1ded5ea38e7eba0b317ee652c9a75130294c96ec67692175d0762"
       }
     },
     {
       "request": {
         "name": "plugins-user",
         "method": "GET",
-        "target": "/?/Plugins/0/User/abc/"
+        "target": "/?/Plugins/0/User/abc/",
+        "group": "Step 11"
       },
       "go": {
         "status": 200,
@@ -148,8 +233,59 @@
           "cache-control": "private",
           "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
           "content-type": "application/javascript; charset=utf-8",
-          "etag": "\"d62b78aab881ae9b8905d568d67aa222\"",
+          "etag": "ETAG",
           "expires": "DATE",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "sha256:f885afe6261d438e3f503cafbb4d2f2ab682df179629d956dc789bf42070a47a"
+      }
+    },
+    {
+      "request": {
+        "name": "plugins-admin",
+        "method": "GET",
+        "target": "/?/Plugins/0/Admin/abc/",
+        "group": "Step 11"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "private",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/javascript; charset=utf-8",
+          "etag": "ETAG",
+          "expires": "DATE",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "sha256:f885afe6261d438e3f503cafbb4d2f2ab682df179629d956dc789bf42070a47a"
+      }
+    },
+    {
+      "request": {
+        "name": "csp-report",
+        "method": "POST",
+        "target": "/?/CspReport/",
+        "headers": {
+          "Content-Type": "application/csp-report"
+        },
+        "body": "{\"csp-report\":{\"source-file\":\"https://example.com/app.js\",\"violated-directive\":\"script-src\"}}",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 204,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "expires": "DATE",
+          "pragma": "no-cache",
           "referrer-policy": "no-referrer",
           "server": "SnappyMail",
           "x-content-type-options": "nosniff",
@@ -161,13 +297,14 @@
     },
     {
       "request": {
-        "name": "csp-report",
+        "name": "csp-report-extension",
         "method": "POST",
         "target": "/?/CspReport/",
         "headers": {
           "Content-Type": "application/csp-report"
         },
-        "body": "{\"csp-report\":{\"source-file\":\"https://example.com/app.js\",\"violated-directive\":\"script-src\"}}"
+        "body": "{\"csp-report\":{\"source-file\":\"moz-extension\",\"violated-directive\":\"script-src\"}}",
+        "group": "Step 13"
       },
       "go": {
         "status": 204,
@@ -189,7 +326,8 @@
       "request": {
         "name": "index",
         "method": "GET",
-        "target": "/"
+        "target": "/",
+        "group": "Step 11"
       },
       "go": {
         "status": 200,
@@ -205,14 +343,15 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "sha256:03fc3571f2a8037241ea3467f912c16487f77ec32d1581901daa24a374e8b513"
+        "body": "sha256:a5fad5882101196c80355b1b17af3d26a7fcb7596fe265c9c3194b985cf8bb0f"
       }
     },
     {
       "request": {
         "name": "static-app-js",
         "method": "GET",
-        "target": "/snappymail/v/0.0.0/static/js/min/app.min.js"
+        "target": "/snappymail/v/0.0.0/static/js/min/app.min.js",
+        "group": "Step 2"
       },
       "go": {
         "status": 200,
@@ -230,6 +369,3397 @@
           "x-xss-protection": "1; mode=block"
         },
         "body": "// app\n"
+      }
+    },
+    {
+      "request": {
+        "name": "login-good",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}",
+        "group": "Step 8",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Login\",\"ExceptionCode\":0,\"Result\":false,\"code\":104,\"epoch\":0,\"message\":\"ConnectionError[104]\",\"messageAdditional\":\"SOCKET ERROR\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "login-bad",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"wrong-password\",\"language\":\"en\",\"signMe\":0}",
+        "group": "Step 8",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Login\",\"ExceptionCode\":0,\"Result\":false,\"code\":104,\"epoch\":0,\"message\":\"ConnectionError[104]\",\"messageAdditional\":\"SOCKET ERROR\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "logout",
+        "method": "GET",
+        "target": "/?/Json/0/Logout/",
+        "group": "Step 8",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Logout\",\"Result\":true,\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "reseal-crypt-key-good",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"ResealCryptKey\",\"passphrase\":\"secret\"}",
+        "group": "Step 8",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"ResealCryptKey\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "reseal-crypt-key-bad",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"ResealCryptKey\",\"passphrase\":\"wrong\"}",
+        "group": "Step 8",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"ResealCryptKey\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "upload",
+        "method": "POST",
+        "target": "/?/Upload/",
+        "group": "Step 12",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ],
+        "multipart": {
+          "uploader": "attachment-body"
+        }
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Upload\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "raw-download-missing",
+        "method": "GET",
+        "target": "/?/Raw/0/Download/bm90LWEtcmF3LWtleQ/",
+        "group": "Step 12"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "script-src 'none'; child-src 'none'",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-raw-action": "RawDownload",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "raw-view-missing",
+        "method": "GET",
+        "target": "/?/Raw/0/View/bm90LWEtcmF3LWtleQ/",
+        "group": "Step 12"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "script-src 'none'; child-src 'none'",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-raw-action": "RawView",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "raw-view-as-plain-missing",
+        "method": "GET",
+        "target": "/?/Raw/0/ViewAsPlain/bm90LWEtcmF3LWtleQ/",
+        "group": "Step 12"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "script-src 'none'; child-src 'none'",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-raw-action": "RawViewAsPlain",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "raw-view-thumbnail-missing",
+        "method": "GET",
+        "target": "/?/Raw/0/ViewThumbnail/bm90LWEtcmF3LWtleQ/",
+        "group": "Step 12"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "script-src 'none'; child-src 'none'",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-raw-action": "RawViewThumbnail",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "raw-user-background-guest",
+        "method": "GET",
+        "target": "/?/Raw/0/UserBackground/",
+        "group": "Step 12"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "script-src 'none'; child-src 'none'",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-raw-action": "RawUserBackground",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "raw-contacts-vcf-guest",
+        "method": "GET",
+        "target": "/?/Raw/0/ContactsVcf/",
+        "group": "Step 12"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "script-src 'none'; child-src 'none'",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-raw-action": "RawContactsVcf",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "raw-contacts-csv-guest",
+        "method": "GET",
+        "target": "/?/Raw/0/ContactsCsv/",
+        "group": "Step 12"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "script-src 'none'; child-src 'none'",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-raw-action": "RawContactsCsv",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "upload-contacts",
+        "method": "POST",
+        "target": "/?/UploadContacts/",
+        "group": "Step 12",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ],
+        "multipart": {
+          "uploader": "BEGIN:VCARD\r\nEND:VCARD\r\n"
+        }
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"UploadContacts\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "upload-background",
+        "method": "POST",
+        "target": "/?/UploadBackground/",
+        "group": "Step 12",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ],
+        "multipart": {
+          "uploader": "�PNG\r\n\u001a\nnot-an-image"
+        }
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"UploadBackground\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "mailto",
+        "method": "GET",
+        "target": "/?/Mailto\u0026to=mailto:test%40example.com",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 302,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "expires": "DATE",
+          "location": "./",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "mailto-without-to",
+        "method": "GET",
+        "target": "/?/Mailto\u0026to=invalid",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 302,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "expires": "DATE",
+          "location": "./",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "sso-first",
+        "method": "GET",
+        "target": "/?/Sso\u0026hash=diffharness-sso-hash",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 302,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "expires": "DATE",
+          "location": "./",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "sso-second",
+        "method": "GET",
+        "target": "/?/Sso\u0026hash=diffharness-sso-hash",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 302,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "expires": "DATE",
+          "location": "./",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "test",
+        "method": "GET",
+        "target": "/?/Test/",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "text/html; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "sha256:d3fb6bbe4bb45565b21bd393f635ef74fcbe079a7cefa912fd76ceeaf4f306a5"
+      }
+    },
+    {
+      "request": {
+        "name": "proxy-external-guest",
+        "method": "GET",
+        "target": "/?/ProxyExternal/aHR0cDovLzEyNy4wLjAuMToxL2xvZ28ucG5n/",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 404,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "proxy-external-invalid",
+        "method": "GET",
+        "target": "/?/ProxyExternal/!!!/",
+        "group": "Step 13"
+      },
+      "go": {
+        "status": 404,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": ""
+      }
+    },
+    {
+      "request": {
+        "name": "folders",
+        "method": "GET",
+        "target": "/?/Json/0/Folders/",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Folders\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-create",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FolderCreate\",\"folder\":\"DiffFolder\",\"parent\":\"\",\"subscribe\":1}",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderCreate\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-rename",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FolderRename\",\"oldName\":\"DiffFolder\",\"newName\":\"DiffFolder2\",\"subscribe\":1}",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderRename\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-information",
+        "method": "GET",
+        "target": "/?/Json/0/FolderInformation/",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderInformation\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-information-multiply",
+        "method": "GET",
+        "target": "/?/Json/0/FolderInformationMultiply/",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderInformationMultiply\",\"Result\":[],\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-acl",
+        "method": "GET",
+        "target": "/?/Json/0/FolderACL/",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderACL\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-settings",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FolderSettings\",\"folder\":\"DiffFolder2\",\"subscribe\":1,\"checkable\":1}",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderSettings\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-checkable",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FolderCheckable\",\"folder\":\"DiffFolder2\",\"checkable\":0}",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderCheckable\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-subscribe",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FolderSubscribe\",\"folder\":\"DiffFolder2\",\"subscribe\":0}",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderSubscribe\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "system-folders-update",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"SystemFoldersUpdate\",\"sent\":\"Sent\",\"drafts\":\"Drafts\",\"junk\":\"Junk\",\"trash\":\"Trash\",\"archive\":\"Archive\"}",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"SystemFoldersUpdate\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "folder-delete",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FolderDelete\",\"folder\":\"DiffFolder2\"}",
+        "group": "Step 15",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FolderDelete\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-list",
+        "method": "GET",
+        "target": "/?/Json/0/MessageList/",
+        "group": "Step 16",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageList\",\"ExceptionCode\":0,\"Result\":false,\"code\":201,\"epoch\":0,\"message\":\"CantGetMessageList[201]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-list-page-2",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageList\",\"folder\":\"INBOX\",\"offset\":0,\"limit\":10,\"sort\":\"date\",\"search\":\"\",\"useThreads\":0}",
+        "group": "Step 16",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageList\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-list-search",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageList\",\"folder\":\"INBOX\",\"offset\":0,\"limit\":10,\"sort\":\"date\",\"search\":\"diffharness\",\"useThreads\":0}",
+        "group": "Step 16",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageList\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-list-threads",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageList\",\"folder\":\"INBOX\",\"offset\":0,\"limit\":10,\"sort\":\"date\",\"search\":\"\",\"useThreads\":1,\"threadAlgorithm\":\"REFERENCES\"}",
+        "group": "Step 16",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageList\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"Message\",\"folder\":\"INBOX\",\"uid\":1}",
+        "group": "Step 17",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Message\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-with-part",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"Message\",\"folder\":\"INBOX\",\"uid\":1,\"mimeIndex\":\"1\"}",
+        "group": "Step 17",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Message\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-set-seen",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageSetSeen\",\"folder\":\"INBOX\",\"uids\":[1],\"seen\":1}",
+        "group": "Step 18",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageSetSeen\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-set-flagged",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageSetFlagged\",\"folder\":\"INBOX\",\"uids\":[1],\"flagged\":1}",
+        "group": "Step 18",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageSetFlagged\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-set-keyword",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageSetKeyword\",\"folder\":\"INBOX\",\"uids\":[1],\"keyword\":\"$Label1\",\"value\":1}",
+        "group": "Step 18",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageSetKeyword\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-move",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageMove\",\"fromFolder\":\"INBOX\",\"toFolder\":\"Archive\",\"uids\":[1]}",
+        "group": "Step 18",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageMove\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-copy",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageCopy\",\"fromFolder\":\"INBOX\",\"toFolder\":\"Archive\",\"uids\":[1]}",
+        "group": "Step 18",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageCopy\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-delete",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageDelete\",\"folder\":\"INBOX\",\"uids\":[1]}",
+        "group": "Step 18",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageDelete\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "save-message",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"SaveMessage\",\"saveFolder\":\"Drafts\",\"subject\":\"diffharness draft\",\"to\":\"rcpt@example.com\",\"cc\":\"\",\"bcc\":\"\",\"plain\":\"body\",\"html\":\"\",\"attachments\":{}}",
+        "group": "Step 19",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"SaveMessage\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "send-message",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"SendMessage\",\"saveFolder\":\"Sent\",\"subject\":\"diffharness message\",\"to\":\"rcpt@example.com\",\"cc\":\"\",\"bcc\":\"\",\"plain\":\"body\",\"html\":\"\",\"attachments\":{}}",
+        "group": "Step 19",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"SendMessage\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "send-message-html",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"SendMessage\",\"saveFolder\":\"Sent\",\"subject\":\"diffharness html\",\"to\":\"rcpt@example.com\",\"cc\":\"\",\"bcc\":\"\",\"html\":\"\u003cp\u003ebody\u003cscript\u003ealert(1)\u003c/script\u003e\u003c/p\u003e\",\"plain\":\"\",\"attachments\":{}}",
+        "group": "Step 19",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"SendMessage\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "message-upload-attachments",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"MessageUploadAttachments\",\"attachments\":{\"1\":\"bm90LWEtcmF3LWtleQ\"}}",
+        "group": "Step 20",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"MessageUploadAttachments\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "attachments-actions-zip",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"AttachmentsActions\",\"target\":\"zip\",\"hashes\":[\"bm90LWEtcmF3LWtleQ\"]}",
+        "group": "Step 20",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AttachmentsActions\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "settings-update",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"SettingsUpdate\",\"language\":\"en\",\"hourCycle\":\"h23\",\"Theme\":\"Gazellemail\",\"MessagesPerPage\":25,\"Layout\":1,\"EditorDefaultType\":\"HTML\",\"ViewHTML\":1,\"ViewImages\":\"\",\"RemoveColors\":0,\"AllowStyles\":1,\"ListInlineAttachments\":0,\"CollapseBlockquotes\":1,\"MaxBlockquotesLevel\":0,\"simpleAttachmentsList\":0,\"listGrouped\":0,\"ContactsAutosave\":0,\"DesktopNotifications\":0,\"SoundNotification\":0,\"NotificationSound\":\"\",\"UseCheckboxesInList\":1,\"AllowDraftAutosave\":1,\"AutoLogout\":0,\"keyPassForget\":0,\"messageNewWindow\":0,\"messageReadAuto\":0,\"MessageReadDelay\":5,\"MsgDefaultAction\":1,\"showNextMessage\":0,\"markdown\":0,\"Resizer4Width\":0,\"Resizer5Width\":0,\"Resizer5Height\":0,\"defaultSort\":\"date\",\"UseThreads\":0,\"threadAlgorithm\":\"\",\"ReplySameFolder\":0,\"HideUnsubscribed\":0,\"HideDeleted\":0,\"UnhideKolabFolders\":0,\"ShowUnreadCount\":1,\"CheckMailInterval\":0,\"requestReadReceipt\":0,\"requestDsn\":0,\"requireTLS\":0,\"pgpSign\":0,\"pgpEncrypt\":0,\"allowSpellcheck\":1}",
+        "group": "Step 21",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"SettingsUpdate\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "quota",
+        "method": "GET",
+        "target": "/?/Json/0/Quota/",
+        "group": "Step 21",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Quota\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "suggestions",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"Suggestions\",\"Query\":\"user\",\"Limit\":20}",
+        "group": "Step 21",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Suggestions\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "clear-user-background",
+        "method": "GET",
+        "target": "/?/Json/0/ClearUserBackground/",
+        "group": "Step 21",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"ClearUserBackground\",\"Result\":false,\"code\":0,\"epoch\":0,\"message\":\"\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "app-delay-start",
+        "method": "GET",
+        "target": "/?/Json/0/AppDelayStart/",
+        "group": "Step 21",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AppDelayStart\",\"Result\":true,\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "contacts",
+        "method": "GET",
+        "target": "/?/Json/0/Contacts/",
+        "group": "Step 22",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Contacts\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "contact-save",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"ContactSave\",\"Contact\":{\"IdContact\":\"\",\"Name\":\"Diff Harness\",\"Email\":\"rcpt@example.com\"}}",
+        "group": "Step 22",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"ContactSave\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "contacts-delete",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"ContactsDelete\",\"IdContacts\":[\"1\"]}",
+        "group": "Step 22",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"ContactsDelete\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "contacts-sync",
+        "method": "GET",
+        "target": "/?/Json/0/ContactsSync/",
+        "group": "Step 22",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"ContactsSync\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "filters",
+        "method": "GET",
+        "target": "/?/Json/0/Filters/",
+        "group": "Step 23",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"Filters\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "filters-script-save",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FiltersScriptSave\",\"name\":\"diffharness\",\"script\":\"keep;\"}",
+        "group": "Step 23",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FiltersScriptSave\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "filters-script-activate",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FiltersScriptActivate\",\"name\":\"diffharness\"}",
+        "group": "Step 23",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FiltersScriptActivate\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "filters-script-delete",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"FiltersScriptDelete\",\"name\":\"diffharness\"}",
+        "group": "Step 23",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"FiltersScriptDelete\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "accounts-and-identities",
+        "method": "GET",
+        "target": "/?/Json/0/AccountsAndIdentities/",
+        "group": "Step 24",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AccountsAndIdentities\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "identity-update",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"IdentityUpdate\",\"IdIdentity\":\"\",\"Name\":\"Diff Harness\",\"Email\":\"user@example.com\",\"ReplyTo\":\"\",\"Bcc\":\"\",\"Signature\":\"\",\"SignatureInsertBefore\":0}",
+        "group": "Step 24",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"IdentityUpdate\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "identity-delete",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"IdentityDelete\",\"IdIdentity\":\"1\"}",
+        "group": "Step 24",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"IdentityDelete\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"epoch\":0,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "accounts-and-identities-sort-order",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"AccountsAndIdentitiesSortOrder\",\"Order\":[]}",
+        "group": "Step 24",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AccountsAndIdentitiesSortOrder\",\"Result\":false,\"code\":0,\"epoch\":0,\"message\":\"\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "account-switch",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"AccountSwitch\",\"Email\":\"user@example.com\"}",
+        "group": "Step 24",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AccountSwitch\",\"Result\":false,\"code\":0,\"epoch\":0,\"message\":\"\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-login-bad",
+        "method": "POST",
+        "target": "/?/admin/Json/",
+        "body": "{\"Action\":\"AdminLogin\",\"Password\":\"wrong\"}",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminLogin\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-logout",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminLogout/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminLogout\",\"Result\":true,\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-settings-get",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminSettingsGet/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminSettingsGet\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-info",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminInfo/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminInfo\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-qrcode",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminQRCode/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminQRCode\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-contacts-test",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminContactsTest/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminContactsTest\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-domain-list",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminDomainList/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminDomainList\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-domain-load",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminDomainLoad/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminDomainLoad\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-domain-match",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminDomainMatch/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminDomainMatch\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-packages-list",
+        "method": "GET",
+        "target": "/?/admin/Json/0/AdminPackagesList/",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminPackagesList\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-settings-update",
+        "method": "POST",
+        "target": "/?/admin/Json/",
+        "body": "{\"Action\":\"AdminSettingsUpdate\",\"webmail\":{\"title\":\"SnappyMail Webmail\"}}",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminSettingsUpdate\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-domain-disable",
+        "method": "POST",
+        "target": "/?/admin/Json/",
+        "body": "{\"Action\":\"AdminDomainDisable\",\"name\":\"disabled.example\",\"disabled\":1}",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminDomainDisable\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-domain-delete",
+        "method": "POST",
+        "target": "/?/admin/Json/",
+        "body": "{\"Action\":\"AdminDomainDelete\",\"name\":\"deleted.example\"}",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminDomainDelete\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "admin-package-install",
+        "method": "POST",
+        "target": "/?/admin/Json/",
+        "body": "{\"Action\":\"AdminPackageInstall\",\"type\":\"plugin\",\"id\":\"caldav\"}",
+        "group": "Step 27",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-adminlogin",
+            "method": "POST",
+            "target": "/?/admin/Json/",
+            "body": "{\"Action\":\"AdminLogin\",\"Password\":\"secret\"}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"AdminPackageInstall\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"epoch\":0,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-get-calendars",
+        "method": "GET",
+        "target": "/?/Json/0/PluginGetCalendars/",
+        "group": "Step 29",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginGetCalendars\",\"Result\":{\"calendars\":[],\"message\":\"Please log in first\"},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-create-calendar",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginCreateCalendar\",\"DisplayName\":\"Diff Calendar\"}",
+        "group": "Step 30",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginCreateCalendar\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-update-calendar",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginUpdateCalendar\",\"CalendarId\":\"default\",\"DisplayName\":\"Diff Calendar\",\"Color\":\"#ff0000\"}",
+        "group": "Step 30",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginUpdateCalendar\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-delete-calendar",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginDeleteCalendar\",\"CalendarId\":\"diff-calendar\"}",
+        "group": "Step 30",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginDeleteCalendar\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-get-events",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginGetCalendarEvents\",\"CalendarId\":\"default\"}",
+        "group": "Step 30",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginGetCalendarEvents\",\"Result\":{\"events\":[],\"message\":\"Please log in first\"},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-create-event",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginCreateCalendarEvent\",\"CalendarId\":\"default\",\"Title\":\"Diff Event\",\"Start\":\"2025-01-02 10:00\",\"End\":\"2025-01-02 11:00\",\"AllDay\":0,\"Description\":\"\",\"Location\":\"\"}",
+        "group": "Step 30",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginCreateCalendarEvent\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-update-event",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginUpdateCalendarEvent\",\"EventId\":\"diffharness-event\",\"CalendarId\":\"default\",\"Title\":\"Diff Event\",\"Start\":\"2025-01-02 10:00\",\"End\":\"2025-01-02 11:00\",\"Mode\":\"series\"}",
+        "group": "Step 31",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginUpdateCalendarEvent\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-delete-event",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginDeleteCalendarEvent\",\"EventId\":\"diffharness-event\",\"CalendarId\":\"default\"}",
+        "group": "Step 31",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginDeleteCalendarEvent\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-get-contacts",
+        "method": "GET",
+        "target": "/?/Json/0/PluginGetContacts/",
+        "group": "Step 32",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginGetContacts\",\"Result\":{\"contacts\":[],\"error\":\"Please log in first\"},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-import-event",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginImportCalendarEvent\",\"Ics\":\"BEGIN:VCALENDAR\\r\\nVERSION:2.0\\r\\nBEGIN:VEVENT\\r\\nUID:diffharness-invite\\r\\nSUMMARY:Diff Invite\\r\\nDTSTART:20250102T100000Z\\r\\nDTEND:20250102T110000Z\\r\\nEND:VEVENT\\r\\nEND:VCALENDAR\\r\\n\",\"CalendarId\":\"default\"}",
+        "group": "Step 32",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginImportCalendarEvent\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-respond-to-event",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginRespondToEvent\",\"EventId\":\"diffharness-invite\",\"CalendarId\":\"default\",\"PartStat\":\"ACCEPTED\"}",
+        "group": "Step 32",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginRespondToEvent\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-remove-event",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginRemoveCalendarEvent\",\"EventId\":\"diffharness-invite\",\"CalendarId\":\"default\"}",
+        "group": "Step 32",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginRemoveCalendarEvent\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-send-invitations",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginSendInvitations\",\"EventId\":\"diffharness-invite\",\"CalendarId\":\"default\",\"Attendees\":[]}",
+        "group": "Step 32",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginSendInvitations\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
+      }
+    },
+    {
+      "request": {
+        "name": "caldav-process-event-reply",
+        "method": "POST",
+        "target": "/?/Json/",
+        "body": "{\"Action\":\"PluginProcessEventReply\",\"Ics\":\"BEGIN:VCALENDAR\\r\\nEND:VCALENDAR\\r\\n\",\"CalendarId\":\"default\"}",
+        "group": "Step 32",
+        "setup": [
+          {
+            "name": "setup-appdata",
+            "method": "GET",
+            "target": "/?/AppData/0/123456/",
+            "connectToken": true
+          },
+          {
+            "name": "setup-login",
+            "method": "POST",
+            "target": "/?/Json/",
+            "body": "{\"Action\":\"Login\",\"Email\":\"user@example.com\",\"Password\":\"secret\",\"language\":\"en\",\"signMe\":0}"
+          }
+        ]
+      },
+      "go": {
+        "status": 200,
+        "headers": {
+          "cache-control": "no-store",
+          "content-security-policy": "base-uri 'self'; default-src 'self' data:; script-src 'self' 'unsafe-eval'; img-src 'self' data:; media-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: keys.openpgp.org",
+          "content-type": "application/json; charset=utf-8",
+          "expires": "DATE",
+          "pragma": "no-cache",
+          "referrer-policy": "no-referrer",
+          "server": "SnappyMail",
+          "x-content-type-options": "nosniff",
+          "x-frame-options": "DENY",
+          "x-xss-protection": "1; mode=block"
+        },
+        "body": "{\"Action\":\"PluginProcessEventReply\",\"Result\":{\"error\":\"Please log in first\",\"success\":false},\"epoch\":0}"
       }
     }
   ]

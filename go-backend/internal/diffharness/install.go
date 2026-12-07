@@ -14,22 +14,21 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 )
-
-// HarnessVersion is the APP_VERSION the harness exercises (SNAPPYMAIL_DEV).
-const HarnessVersion = "0.0.0"
 
 // harnessAssets are the placeholder files of the built frontend bundles.
 var harnessAssets = map[string]string{
-	"static/css/boot.min.css":    "/* boot */\n",
-	"static/css/app.min.css":     "/* app */\n",
-	"static/css/admin.min.css":   "/* admin */\n",
-	"static/js/min/boot.min.js":  "// boot\n",
-	"static/js/min/libs.min.js":  "// libs\n",
-	"static/js/min/app.min.js":   "// app\n",
-	"static/favicon.png":         "png",
-	"static/manifest.json":       "{}\n",
-	"static/sounds/new-mail.mp3": "mp3",
+	"static/css/boot.min.css":      "/* boot */\n",
+	"static/css/app.min.css":       "/* app */\n",
+	"static/css/admin.min.css":     "/* admin */\n",
+	"static/js/min/boot.min.js":    "// boot\n",
+	"static/js/min/libs.min.js":    "// libs\n",
+	"static/js/min/app.min.js":     "// app\n",
+	"static/js/min/openpgp.min.js": "// openpgp\n",
+	"static/favicon.png":           "png",
+	"static/manifest.json":         "{}\n",
+	"static/sounds/new-mail.mp3":   "mp3",
 }
 
 // harnessDirectories are the committed version-root folders the responses read.
@@ -107,4 +106,64 @@ func copyTree(source, target string) error {
 
 		return os.WriteFile(destination, content, 0o644)
 	})
+}
+
+// PreparePHPInstallTree builds a tree `php -S` can serve.
+//
+// The repository's own include.php hardcodes APP_DATA_FOLDER_PATH (a developer
+// machine path), so the PHP backend cannot be pointed at the prepared data
+// folder through the checkout: the recorder needs its own install root whose
+// include.php defines that constant. The tree holds the version root the PHP
+// front controller includes plus the two entry points.
+func PreparePHPInstallTree(repoRoot, dataFolder string) (string, func(), error) {
+	root, err := os.MkdirTemp("", "snappymail-diff-php-*")
+	if nil != err {
+		return "", nil, fmt.Errorf("create PHP install tree: %w", err)
+	}
+
+	cleanup := func() {
+		_ = os.RemoveAll(root)
+	}
+
+	versionSource := filepath.Join(repoRoot, "snappymail", "v", HarnessVersion)
+	versionTarget := filepath.Join(root, "snappymail", "v", HarnessVersion)
+
+	if err := copyTree(versionSource, versionTarget); nil != err {
+		cleanup()
+		return "", nil, fmt.Errorf("copy the version root: %w", err)
+	}
+
+	if err := copyTree(filepath.Join(repoRoot, "plugins"), filepath.Join(root, "plugins")); nil != err {
+		cleanup()
+		return "", nil, fmt.Errorf("copy the bundled plugins: %w", err)
+	}
+
+	if content, err := os.ReadFile(filepath.Join(repoRoot, "index.php")); nil == err {
+		if err := os.WriteFile(filepath.Join(root, "index.php"), content, 0o644); nil != err {
+			cleanup()
+			return "", nil, fmt.Errorf("write index.php: %w", err)
+		}
+	}
+
+	// include.php is included once by the version root, so appending the data
+	// folder constant is enough to redirect the whole installation.
+	include := "<?php\n" +
+		"define('APP_DATA_FOLDER_PATH', " + phpStringLiteral(withTrailingSlash(dataFolder)) + ");\n"
+	if err := os.WriteFile(filepath.Join(root, "include.php"), []byte(include), 0o644); nil != err {
+		cleanup()
+		return "", nil, fmt.Errorf("write include.php: %w", err)
+	}
+
+	return root, cleanup, nil
+}
+
+// withTrailingSlash mirrors the trailing separator of the PHP path constants.
+func withTrailingSlash(path string) string {
+	return strings.TrimRight(path, `/\\`) + "/"
+}
+
+// phpStringLiteral renders value as a single quoted PHP string.
+func phpStringLiteral(value string) string {
+	escaped := strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(value)
+	return "'" + escaped + "'"
 }
