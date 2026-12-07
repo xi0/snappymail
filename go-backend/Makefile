@@ -1,26 +1,36 @@
 # Go backend of SnappyMail.
 #
-# `make` builds the binary, `make test` runs the verification shape required by
-# SPEC.md (build + vet + test). `make diff-record` records the differential
-# fixtures of Step 33 and `make diff-test` replays them against the Go binary.
+# `make` builds the binary and `make test` is the verification shape required by
+# SPEC.md: build + vet + every package test, followed by the PHP column of the
+# differential harness.
 #
-# Revision R4 added the PHP side and the strict mode:
+# The differential harness (Step 33) has two halves:
 #
-#   make diff-record      # Go recording only (offline, deterministic)
-#   make diff-record-php  # also record the PHP column (php -S or PHP_URL=…)
-#   make diff-test        # compare; records missing Go rows, tolerates no PHP
-#   make diff-test-ci     # require the PHP column (SNAPPYMAIL_DIFF_STRICT=1)
+#   make diff-record      # record both columns into the committed fixture (offline: -no-php)
+#   make diff-record-php  # record both columns, PHP included (php -S or PHP_URL=…)
+#   make diff-test        # replay the committed fixture (the Go regression baseline)
+#   make diff-test-php    # record into .diff/ and compare Go against PHP
+#   make diff-test-ci     # require a PHP column in the committed fixture
 #
-# The mock IMAP/SMTP/Sieve/CalDAV endpoints the authenticated cases talk to are
-# passed through SNAPPYMAIL_DIFF_{IMAP,SMTP,SIEVE,CALDAV}.
+# `make test` runs `diff-test-php`, so the PHP comparison is part of the regular
+# verification. The recording goes to .diff/php-column.json: the committed
+# fixture keeps being the Go baseline, so a PHP re-recording never hides a Go
+# regression. Cases the harness cannot compare yet (no mock mail server) are
+# marked PHPExempt in internal/diffharness/cases.go.
+#
+# A machine without a usable PHP backend cannot run that step: `make test
+# SKIP_PHP=1` skips it and says so, everything else fails the run.
 
-GO     ?= go
-BINARY ?= go-backend
-PKG    := ./...
-FIXTURE := testdata/step33/fixtures.json
+GO       ?= go
+PHP      ?= php
+BINARY   ?= go-backend
+PKG      := ./...
+FIXTURE  := testdata/step33/fixtures.json
+PHP_COLUMN := .diff/php-column.json
+PHP_TESTS  := ./internal/diffharness
 
 .PHONY: all build build-release test vet test-unit fmt clean \
-	diff-record diff-record-php diff-test diff-test-ci
+	diff-record diff-record-php diff-test diff-test-php diff-test-ci
 
 all: build
 
@@ -31,9 +41,15 @@ build:
 build-release:
 	CGO_ENABLED=0 $(GO) build -trimpath -ldflags "-s -w" -o $(BINARY) .
 
-# One step = one verification shape: build, vet and test everything.
+# The SPEC.md verification shape: build, vet, test everything and compare the
+# Go answers with the PHP backend.
 test: vet
 	$(GO) test $(PKG)
+	@if [ "$(SKIP_PHP)" = "1" ]; then \
+		echo "warning: SKIP_PHP=1 - the PHP column of the differential harness was NOT compared"; \
+	else \
+		$(MAKE) diff-test-php; \
+	fi
 
 vet:
 	$(GO) build $(PKG)
@@ -47,25 +63,47 @@ test-unit:
 diff-record:
 	$(GO) run ./cmd/diffrecord -root .. -out $(FIXTURE) -no-php
 
-# Record both backends. Uses PHP_URL when given, else starts `php -S` on a
-# prepared install tree, and fails the run when PHP cannot be recorded.
+# Record both backends into the committed fixture. Uses PHP_URL when given, else
+# starts `php -S` on a prepared install tree, and fails the run when PHP cannot
+# be recorded.
 diff-record-php:
-	$(GO) run ./cmd/diffrecord -root .. -out $(FIXTURE) -require-php \
-		$(if $(PHP_URL),-php $(PHP_URL),)
+	@set -e; \
+	extra=""; \
+	if [ -n "$(PHP_URL)" ]; then extra="-php $(PHP_URL)"; fi; \
+	$(GO) run ./cmd/diffrecord -root .. -out $(FIXTURE) -require-php $$extra
 
 # Replay the recording. A missing Go row is recorded, so the first run after a
 # case was added bootstraps it.
 diff-test:
-	$(GO) test ./internal/diffharness -run TestStep33Fixtures -count=1 -v
+	$(GO) test $(PHP_TESTS) -run TestStep33Fixtures -count=1 -v
+
+# The PHP column: record both backends into .diff/ and compare the current Go
+# answers with them. The committed fixture is left untouched.
+#
+# Everything is done in the shell, so the target works with both GNU and BSD
+# make; PHP_URL points at an already running PHP backend.
+diff-test-php:
+	@set -e; \
+	if command -v $(PHP) >/dev/null 2>&1 || [ -n "$(PHP_URL)" ]; then \
+		mkdir -p .diff; \
+		extra=""; \
+		if [ -n "$(PHP_URL)" ]; then extra="-php $(PHP_URL)"; fi; \
+		$(GO) run ./cmd/diffrecord -root .. -out $(PHP_COLUMN) -require-php $$extra; \
+		SNAPPYMAIL_DIFF_STRICT=1 SNAPPYMAIL_DIFF_FIXTURE=$(PHP_COLUMN) \
+			$(GO) test $(PHP_TESTS) -run TestStep33Fixtures -count=1 -v; \
+	else \
+		echo "diff-test-php: no PHP backend (install php, set PHP_URL=…, or run 'make test SKIP_PHP=1')" >&2; \
+		exit 1; \
+	fi
 
 # CI: re-record with the PHP backend and then verify that every case has both
 # columns (a deleted PHP block fails the run).
 diff-test-ci: diff-record-php
-	SNAPPYMAIL_DIFF_STRICT=1 $(GO) test ./internal/diffharness -run TestStep33Fixtures -count=1 -v
+	SNAPPYMAIL_DIFF_STRICT=1 $(GO) test $(PHP_TESTS) -run TestStep33Fixtures -count=1 -v
 
 fmt:
 	$(GO) fmt $(PKG)
 
 clean:
 	$(GO) clean
-	rm -f $(BINARY)
+	rm -rf $(BINARY) .diff

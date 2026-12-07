@@ -243,8 +243,11 @@ func (a *AppData) runUpload(w http.ResponseWriter, r *http.Request, action strin
 	session := a.session(w, r)
 	resolved, _ := accounts(session)
 	if nil == resolved {
-		// getAccountFromToken() of every action throws AuthError without one.
-		return exceptionResponse(appctx.NewClientError(appctx.AuthError, nil, ""))
+		// Actions::Upload()/UploadContacts()/UploadBackground() start with
+		// getAccountFromToken(), which throws InvalidToken with the
+		// "Account undefined" message of getMainAccountFromToken() when there is
+		// no account — not AuthError.
+		return exceptionResponse(appctx.NewClientError(appctx.InvalidToken, nil, "Account undefined"))
 	}
 
 	var response map[string]any

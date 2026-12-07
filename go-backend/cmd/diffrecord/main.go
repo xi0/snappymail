@@ -141,7 +141,9 @@ func run(args []string) error {
 
 			subset := make([]diffharness.Case, 0, len(cases))
 			for _, test := range cases {
-				if !test.AssetDependent {
+				// PHPExempt cases need a live mailbox/session the harness does
+				// not provide yet (see cases.go), so their PHP column is skipped.
+				if !test.AssetDependent && !test.PHPExempt {
 					subset = append(subset, test)
 				}
 			}
@@ -293,16 +295,20 @@ func endpointsOrNone(endpoints diffharness.Endpoints) string {
 		endpoints.IMAP, endpoints.SMTP, endpoints.Sieve, endpoints.CalDAV)
 }
 
-// usablePHPRecording reports whether the PHP backend answered every request
-// with a 2xx status. A backend that cannot reach its data folder answers errors
-// for every request; such a recording must not become the Go expectation.
+// usablePHPRecording reports whether the PHP backend answered every request with
+// a real answer. A backend that cannot reach its data folder fails every request
+// with a server error; such a recording must not become the Go expectation.
+//
+// Redirects and client errors are legitimate answers of the request set
+// (ServiceMailto/ServiceSso redirect with 302, ServiceProxyExternal answers 404),
+// so only a 5xx disqualifies the recording.
 func usablePHPRecording(responses []diffharness.Response) bool {
 	if 0 == len(responses) {
 		return false
 	}
 
 	for _, response := range responses {
-		if 200 > response.Status || 299 < response.Status {
+		if 500 <= response.Status {
 			return false
 		}
 	}

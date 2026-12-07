@@ -293,7 +293,7 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   `Actions.php` constructor + `compileLogParams`/`compileLogFileName`, `include.php` (constants).
 * Deliver: `internal/logx` (levels 0–7, file driver, `stderr`/`syslog` targets, time zone, filename patterns
   `{date:…}`, `{user:…}`, `{request:ip}`, `{imap:…}`, `{smtp:…}`), flags
-  `-port` (default 1443), `-root`, `-data`, `-version`, `-log-level`.
+  `-port` (default 8080), `-root`, `-data`, `-version`, `-log-level`.
 * Done when: `make` builds; `log-YYYY-MM-DD.txt` lines have the PHP prefix shape; `SIGINT` drains requests.
 
 #### Step 2 — Router, middleware, static whitelist
@@ -731,6 +731,24 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   [R4](#r4--php-golden-recording-and-wider-step-33-coverage) and turned the check into a name-indexed coverage
   test; the committed fixture still holds **Go recordings only** (there is no PHP binary in this tree), so the
   PHP column is recorded by `make diff-test-ci` in CI — see [R4](#r4--php-golden-recording-and-wider-step-33-coverage).
+* Status (PHP column in `make test`): `make test` now runs the PHP comparison itself. `diff-test-php` records
+  both backends into `.diff/php-column.json` — never into the committed fixture, which stays the Go regression
+  baseline — and then asserts with `SNAPPYMAIL_DIFF_STRICT=1` that the current Go answers equal the PHP ones.
+  A machine without a usable PHP backend cannot run that step: `make test SKIP_PHP=1` skips it with a printed
+  warning, everything else fails the run. Of the 111 cases 62 are compared against PHP, 2 are `AssetDependent`
+  (the built bundles) and 47 are `Case.PHPExempt`, each with its reason in `cases.go`: the mailbox-bound groups
+  of Steps 8/15–24 (the harness starts no mock IMAP/SMTP/Sieve/CalDAV server, so the login of their setup step
+  fails and PHP then reports its own null-account fatals and notification codes where Go answers
+  `InvalidToken`), plus five cases the reference backend answers in an environment specific way
+  (`?/Lang/0/App` is truncated, `?/Test` prints nothing, `?/ProxyExternal` answers an empty `200`, and
+  `AdminLogin` dies on the host's missing `filter` extension). Those need the mock servers of R4's remaining
+  work — no response, code or format the Go backend produces was relaxed to make the comparison pass.
+  Supporting normalisation was added instead, each rule semantically sound on its own: a bodiless answer
+  carries no `Content-Type` (PHP stamps its `default_mimetype`, Go omits it), both wordings of a failed
+  connection mask to `SOCKET ERROR`, and the `rl.I18N` block of a `?/Lang` body is canonicalised because PHP
+  emits it in insertion order and Go sorted. One real incompatibility the comparison found was fixed rather
+  than exempted: `?/Upload`, `?/UploadContacts` and `?/UploadBackground` reported `AuthError` (102) where PHP's
+  `getAccountFromToken()` throws `InvalidToken` (101, "Account undefined").
 
 ---
 
@@ -975,7 +993,7 @@ own acceptance check — and none of them may "fix" a PHP quirk.
   `diffharness.Replay()` was kept deliberately minimal: one shared `http.Client` with no cookie jar, no setup
   request, no way to send a body *and* keep the resulting session, and no fixture IMAP/SMTP/Sieve/CalDAV
   server. The PHP side additionally needs `php -S` plus an `.htaccess`-equivalent rewrite, and the recorder
-  correctly refuses a PHP recording that does not answer 2xx for every case (`usablePHPRecording()`), so an
+  refuses a PHP recording that does not answer every case with a non-5xx status (`usablePHPRecording()`), so an
   unconfigured PHP backend silently degrades to a Go-only fixture.
 * **Change:**
   * `cmd/diffrecord`: record the PHP side in CI — start `php -S 127.0.0.1:<port> -t ../public_html` (or honour
@@ -1040,17 +1058,20 @@ own acceptance check — and none of them may "fix" a PHP quirk.
     recording is unusable (`-no-php` remains the explicit offline opt-in).
   * Because the PHP column requires a PHP binary plus a mail server, the *mock* endpoints stay outside the
     harness: they are passed in as `-imap/-smtp/-sieve/-caldav` (or `SNAPPYMAIL_DIFF_{IMAP,SMTP,SIEVE,CALDAV}`)
-    and written into the test domain of the prepared data folder. Without them the authenticated, admin and
-    CalDAV groups still record — both backends answer the same refusal — they just exercise less code.
+    and written into the test domain of the prepared data folder. Without them the mailbox-bound cases cannot
+    be compared at all: the login of their setup step fails on both backends, after which PHP runs the action
+    with a null account and answers its own fatals and notification codes (`999`, `400`–`404`, `901`, …) where
+    Go answers `InvalidToken` — measurably *not* "the same refusal", which is why those cases are `PHPExempt`
+    (see the Step 33 status note) and the admin/CalDAV groups, which do agree, stay compared.
   * Normalisation gained the rules the new rows need: CalDAV `uid`/`etag` (the generated `event-…` uid), the
     upload `tempName`/background `hash`, the R3 `cid:<md5>@<microtime>` ids, the zip RawKey (a `fileHash`
     payload), `Plugins/0/…` plugin hashes, embedded `date`/`etag`/`last-modified` report lines, HTTP timestamps,
     loopback `host:port` values and the Go wording of a socket error. Every **ETag** header is masked: both
     variants (file validator, `Actions::etag()` over a cache key holding `Plugins\Manager::Hash()`) embed an
     absolute install path, so they can never be equal across two installations.
-  * Deviations, noted rather than fixed: the committed fixture is a **Go recording only** (`phpBaseURL` empty)
-    because this tree has no PHP binary, so `diff-test` is green locally while `make diff-test-ci` — the CI job —
-    is what proves the PHP column; and the `?/Test` row's body is a digest of a report that embeds the headers of
+  * Deviations, noted rather than fixed: the committed fixture is a **Go recording only** (`phpBaseURL` empty),
+    so `diff-test` stays the Go regression baseline while the PHP column is proven by `make test`
+    (`diff-test-php`, which records into `.diff/`) and by `make diff-test-ci` in CI; and the `?/Test` row's body is a digest of a report that embeds the headers of
     the backend it probes, hence the date/etag masking above.
 
 #### Smaller follow-ups (not part of R1–R4)

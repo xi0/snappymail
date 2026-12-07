@@ -97,6 +97,10 @@ var (
 	// same failure through the exception message of its socket layer, so only
 	// the notification code is comparable — the text is masked.
 	socketErrorPattern = regexp.MustCompile(`dial (?:tcp|udp) [^"]*`)
+	// socketConnectPattern is that PHP wording
+	// (`Can't connect to host "tcp://127.0.0.1:143"`), which the MailSo socket
+	// layer raises as the previous exception of a ConnectionError.
+	socketConnectPattern = regexp.MustCompile(`Can't connect to host "?tcp://[^"]*"?`)
 )
 
 // volatileJSONKeys are the JSON object keys whose value is replaced by a marker
@@ -154,6 +158,14 @@ type Case struct {
 	// bundles (gulp). The PHP side is not recorded for it, because the
 	// development server only serves them when the checkout was built.
 	AssetDependent bool `json:"-"`
+
+	// PHPExempt marks a case the PHP column cannot be compared for yet: it needs
+	// a logged-in account that reaches a live IMAP/SMTP/Sieve/CalDAV server,
+	// which the harness does not start (see the group notes in cases.go), or the
+	// reference PHP answers it in an environment specific way. The recorder skips
+	// it for the PHP column and CoverageProblems() does not demand a PHP response
+	// for it, so `make test` stays a real differential check for every other case.
+	PHPExempt bool `json:"-"`
 }
 
 // Response is the normalised response of one backend.
@@ -215,6 +227,14 @@ func Normalize(status int, header http.Header, body []byte) Response {
 		response.Headers[key] = value
 	}
 
+	// A bodiless answer has no representation to type: PHP stamps its
+	// default_mimetype ("text/html; charset=UTF-8") on the 302 of ServiceMailto,
+	// the 404 of ServiceProxyExternal and the 204 of ServiceCspReport, while Go
+	// sends no Content-Type at all. Same semantics, so the header is dropped.
+	if "" == response.Body {
+		delete(response.Headers, "content-type")
+	}
+
 	return response
 }
 
@@ -226,11 +246,51 @@ func normalizeBody(contentType string, body []byte) string {
 		}
 	}
 
-	text := maskString(string(body))
+	text := string(body)
+	// The ?/Lang endpoint answers a JavaScript document, whose rl.I18N object is
+	// emitted in insertion order by both backends (PHP: LANGS_NAMES first, Go:
+	// sorted). The body is hashed when it is large, so the order would read as a
+	// content difference; canonicalising the JSON block makes it comparable.
+	if canonical, ok := normalizeLang(text); ok {
+		text = canonical
+	}
+
+	text = maskString(text)
 	if maxInlineBody < len(text) {
 		return "sha256:" + digest(text)
 	}
 	return text
+}
+
+// normalizeLang canonicalises the rl.I18N JSON block of a ?/Lang body: the block
+// is re-encoded with sorted keys, the rest of the document is kept verbatim.
+func normalizeLang(text string) (string, bool) {
+	const marker = "rl.I18N="
+
+	start := strings.Index(text, marker)
+	if 0 > start {
+		return "", false
+	}
+	start += len(marker)
+
+	end := strings.IndexByte(text[start:], '\n')
+	if 0 > end {
+		end = len(text) - start
+	}
+
+	payload := strings.TrimSuffix(strings.TrimSpace(text[start:start+end]), ";")
+
+	var document any
+	if err := json.Unmarshal([]byte(payload), &document); nil != err {
+		return "", false
+	}
+
+	encoded, err := marshalSorted(document)
+	if nil != err {
+		return "", false
+	}
+
+	return text[:start] + string(encoded) + text[start+end:], true
 }
 
 // maskString replaces the volatile string values of a body or header.
@@ -245,6 +305,7 @@ func maskString(value string) string {
 	value = httpDatePattern.ReplaceAllString(value, "HTTPDATE")
 	value = embeddedHeaderPattern.ReplaceAllString(value, "${1}: DATE")
 	value = socketErrorPattern.ReplaceAllString(value, "SOCKET ERROR")
+	value = socketConnectPattern.ReplaceAllString(value, "SOCKET ERROR")
 	value = connectionTokenPattern.ReplaceAllString(value, "TOKEN")
 	value = jsonTokenPattern.ReplaceAllString(value, `"token":"TOKEN"`)
 	return value

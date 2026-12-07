@@ -29,6 +29,20 @@ import (
 
 const step33Fixture = "testdata/step33/fixtures.json"
 
+// fixturePathFor is the recording a run compares against: the committed fixture,
+// or SNAPPYMAIL_DIFF_FIXTURE when `make test` compares against the PHP column it
+// just recorded (make diff-test-php). The committed fixture stays the Go
+// regression baseline, so re-recording the PHP side never invalidates it.
+func fixturePathFor(moduleRoot string) string {
+	if override := strings.TrimSpace(os.Getenv(FixtureEnv)); "" != override {
+		if filepath.IsAbs(override) {
+			return override
+		}
+		return filepath.Join(moduleRoot, filepath.FromSlash(override))
+	}
+	return filepath.Join(moduleRoot, filepath.FromSlash(step33Fixture))
+}
+
 func TestStep33Fixtures(t *testing.T) {
 	moduleRoot, err := ModuleRoot()
 	if nil != err {
@@ -36,7 +50,7 @@ func TestStep33Fixtures(t *testing.T) {
 	}
 
 	repoRoot := filepath.Dir(moduleRoot)
-	fixturePath := filepath.Join(moduleRoot, filepath.FromSlash(step33Fixture))
+	fixturePath := fixturePathFor(moduleRoot)
 
 	// A deterministic install tree: the built frontend bundles are not part of
 	// the repository (see install.go).
@@ -151,11 +165,13 @@ func TestCoverageProblems(t *testing.T) {
 		{Group: "Step 9", Name: "ping"},
 		{Group: "Step 9", Name: "missing"},
 		{Group: "Step 11", Name: "asset", AssetDependent: true},
+		{Group: "Step 15", Name: "folders", PHPExempt: true},
 	}
 
 	fixture := &Fixture{Cases: []Record{
 		{Case: cases[0], Go: &Response{Status: 200}},
 		{Case: cases[2], Go: &Response{Status: 200}},
+		{Case: cases[3], Go: &Response{Status: 200}},
 		{Case: Case{Name: "stale"}},
 	}}
 
@@ -179,17 +195,23 @@ func TestCoverageProblems(t *testing.T) {
 	if !strings.Contains(problems, "recorded without a PHP backend") {
 		t.Errorf("problems = %q, want the empty phpBaseURL", problems)
 	}
-	// An AssetDependent case the PHP server cannot serve is exempt.
+	// An AssetDependent case the PHP server cannot serve is exempt, and so is a
+	// PHPExempt case (a live mailbox the harness does not start).
 	if strings.Contains(problems, "Step 11: asset") {
 		t.Errorf("problems = %q, an asset dependent case must be exempt", problems)
 	}
+	if strings.Contains(problems, "Step 15: folders") {
+		t.Errorf("problems = %q, a PHPExempt case must be exempt", problems)
+	}
 
-	// A complete fixture has no problems at all.
+	// A complete fixture has no problems at all: the exempt cases need a Go
+	// response only.
 	response := &Response{Status: 200}
 	complete := &Fixture{PHPBaseURL: "http://127.0.0.1:1", Cases: []Record{
 		{Case: cases[0], Go: response, PHP: response},
 		{Case: cases[1], Go: response, PHP: response},
 		{Case: cases[2], Go: response},
+		{Case: cases[3], Go: response},
 	}}
 	if problems := CoverageProblems(complete, cases, true); 0 != len(problems) {
 		t.Errorf("problems = %q, want none", problems)
@@ -504,6 +526,93 @@ func TestNormalizeHashesLargeBodies(t *testing.T) {
 	again := Normalize(200, map[string][]string{"Content-Type": {"application/javascript"}}, body)
 	if response.Body != again.Body {
 		t.Error("a large body must normalise deterministically")
+	}
+}
+
+// TestNormalizeDropsContentTypeOfEmptyBodies checks the bodiless-answer rule:
+// PHP stamps its default_mimetype on a 302/404/204 that returns nothing, Go does
+// not, and the bytes are equivalent either way.
+func TestNormalizeDropsContentTypeOfEmptyBodies(t *testing.T) {
+	response := Normalize(302, map[string][]string{
+		"Content-Type": {"text/html; charset=UTF-8"},
+		"Location":     {"./"},
+	}, nil)
+
+	if _, ok := response.Headers["content-type"]; ok {
+		t.Error("an empty body must not carry a content-type into the comparison")
+	}
+	if "./" != response.Headers["location"] {
+		t.Errorf("location = %q, want the redirect target", response.Headers["location"])
+	}
+
+	// A body keeps its content type.
+	withBody := Normalize(200, map[string][]string{"Content-Type": {"text/plain; charset=utf-8"}}, []byte("Pong"))
+	if "text/plain; charset=utf-8" != withBody.Headers["content-type"] {
+		t.Errorf("content-type = %q, want it kept for a body", withBody.Headers["content-type"])
+	}
+}
+
+// TestNormalizeMasksPHPAndGoSocketErrors checks that both wordings of a failed
+// connection normalise to the same marker; only the notification code is
+// comparable.
+func TestNormalizeMasksPHPAndGoSocketErrors(t *testing.T) {
+	php := Normalize(200, map[string][]string{"Content-Type": {"application/json"}}, []byte(
+		`{"Action":"Login","code":104,"messageAdditional":"Can't connect to host \"tcp://127.0.0.1:1\""}`))
+	gateway := Normalize(200, map[string][]string{"Content-Type": {"application/json"}}, []byte(
+		`{"Action":"Login","code":104,"messageAdditional":"dial tcp 127.0.0.1:1: connect: connection refused"}`))
+
+	if problems := Compare(php, gateway); 0 < len(problems) {
+		t.Errorf("the socket wordings must normalise to the same body: %q", problems)
+	}
+	if !strings.Contains(php.Body, "SOCKET ERROR") {
+		t.Errorf("body = %q, want the socket error masked", php.Body)
+	}
+}
+
+// TestNormalizeCanonicalisesLang checks that the rl.I18N key order of the Lang
+// document does not read as a content difference, and that a real content
+// difference is still detected.
+func TestNormalizeCanonicalisesLang(t *testing.T) {
+	php := []byte("!function(){\"use strict\";\n" +
+		`rl.I18N={"LANGS_NAMES":{"en":"English"},"CALDAV":{"ACCEPT":"Accept"}};` + "\n" +
+		"rl.relativeTime = {};\n}")
+	goBody := []byte("!function(){\"use strict\";\n" +
+		`rl.I18N={"CALDAV":{"ACCEPT":"Accept"},"LANGS_NAMES":{"en":"English"}};` + "\n" +
+		"rl.relativeTime = {};\n}")
+
+	left := Normalize(200, map[string][]string{"Content-Type": {"application/javascript"}}, php)
+	right := Normalize(200, map[string][]string{"Content-Type": {"application/javascript"}}, goBody)
+
+	if problems := Compare(left, right); 0 < len(problems) {
+		t.Errorf("the key order must not matter: %q", problems)
+	}
+
+	changed := []byte("!function(){\"use strict\";\n" +
+		`rl.I18N={"CALDAV":{"ACCEPT":"Accepteren"},"LANGS_NAMES":{"en":"English"}};` + "\n" +
+		"rl.relativeTime = {};\n}")
+	other := Normalize(200, map[string][]string{"Content-Type": {"application/javascript"}}, changed)
+	if problems := Compare(left, other); 0 == len(problems) {
+		t.Error("a changed translation must still be detected")
+	}
+}
+
+// TestFixturePathForHonoursTheOverride checks the SNAPPYMAIL_DIFF_FIXTURE escape
+// hatch `make test` uses to compare against a freshly recorded PHP column.
+func TestFixturePathForHonoursTheOverride(t *testing.T) {
+	moduleRoot := filepath.Join("/", "module")
+
+	if got, want := fixturePathFor(moduleRoot), filepath.Join(moduleRoot, filepath.FromSlash(step33Fixture)); got != want {
+		t.Errorf("fixturePathFor() = %q, want %q", got, want)
+	}
+
+	t.Setenv(FixtureEnv, ".diff/php-column.json")
+	if got, want := fixturePathFor(moduleRoot), filepath.Join(moduleRoot, ".diff", "php-column.json"); got != want {
+		t.Errorf("fixturePathFor() = %q, want %q", got, want)
+	}
+
+	t.Setenv(FixtureEnv, filepath.Join("/", "tmp", "php.json"))
+	if got, want := fixturePathFor(moduleRoot), filepath.Join("/", "tmp", "php.json"); got != want {
+		t.Errorf("fixturePathFor() = %q, want the absolute %q", got, want)
 	}
 }
 

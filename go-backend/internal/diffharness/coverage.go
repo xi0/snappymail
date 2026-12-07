@@ -20,6 +20,12 @@ import (
 // offline development mode (record missing rows) to the CI mode (require them).
 const StrictEnv = "SNAPPYMAIL_DIFF_STRICT"
 
+// FixtureEnv points a comparison run at another recording than the committed
+// one. `make test` uses it to compare against a freshly recorded PHP column
+// (make diff-test-php) while testdata/step33/fixtures.json keeps being the Go
+// regression baseline.
+const FixtureEnv = "SNAPPYMAIL_DIFF_FIXTURE"
+
 // Strict reports whether the strict CI mode is enabled.
 func Strict() bool {
 	value := os.Getenv(StrictEnv)
@@ -55,7 +61,7 @@ func CoverageProblems(fixture *Fixture, cases []Case, requirePHP bool) []string 
 		if nil == record.Go {
 			problems = append(problems, caseLabel(test)+": no Go response recorded")
 		}
-		if requirePHP && !test.AssetDependent && nil == record.PHP {
+		if requirePHP && !test.AssetDependent && !test.PHPExempt && nil == record.PHP {
 			problems = append(problems, caseLabel(test)+": no PHP response recorded")
 		}
 	}

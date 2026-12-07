@@ -1,5 +1,5 @@
 {
-  "generatedBy": "go test (bootstrap; run `make diff-record-php` to add the PHP side)",
+  "generatedBy": "make diff-record",
   "cases": [
     {
       "request": {
@@ -169,7 +169,7 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "sha256:e879a8bc77bf19a1171848dce43836cdeb8cabe176ac7135e62d0d85188a940a"
+        "body": "sha256:743c5e36485f50e44c5c58dff18b7aad66d29a3e7772cbafbd79224a095c968d"
       }
     },
     {
@@ -193,7 +193,7 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "sha256:7dcce423b34cb0877f0e6dc22554bc62b1a8f269e2873048bd929d053deb87e6"
+        "body": "sha256:ff10c8d3fb064f88ff2d0204e210f7d21ec49d9605eea880083d554667416434"
       }
     },
     {
@@ -343,7 +343,7 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "sha256:a5fad5882101196c80355b1b17af3d26a7fcb7596fe265c9c3194b985cf8bb0f"
+        "body": "sha256:cdb3e63536a63f283a5a7a3f42f92bfe517a99f599eb3032d7e2e0b7070d8b84"
       }
     },
     {
@@ -588,7 +588,7 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "{\"Action\":\"Upload\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+        "body": "{\"Action\":\"Upload\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
       }
     },
     {
@@ -776,7 +776,7 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "{\"Action\":\"UploadContacts\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+        "body": "{\"Action\":\"UploadContacts\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
       }
     },
     {
@@ -817,7 +817,7 @@
           "x-frame-options": "DENY",
           "x-xss-protection": "1; mode=block"
         },
-        "body": "{\"Action\":\"UploadBackground\",\"ExceptionCode\":0,\"Result\":false,\"code\":102,\"message\":\"AuthError[102]\",\"messageAdditional\":\"\"}"
+        "body": "{\"Action\":\"UploadBackground\",\"ExceptionCode\":0,\"Result\":false,\"code\":101,\"message\":\"InvalidToken[101]\",\"messageAdditional\":\"Account undefined\"}"
       }
     },
     {
