@@ -228,13 +228,13 @@ storage, JSON shapes) is implemented in-repo rather than delegated to a library 
 | `github.com/smallstep/pkcs7` | `SnappyMail\SMIME` | `smime` | Sign/verify/encrypt/decrypt S/MIME and certificate parsing. |
 | `github.com/pquerna/otp` | `SnappyMail\TOTP` | `auth` (admin 2FA) | TOTP/HOTP validation. |
 | `github.com/skip2/go-qrcode` | `SnappyMail\QRCode` | `handler/admin.go` | `DoAdminQRCode` data URIs. |
-| `golang.org/x/net/idna` | `idn_to_ascii`/`idn_to_utf8` | `domain`, `auth`, `account` | Domains are stored lowercase punycode. |
+| `golang.org/x/net` | `idn_to_ascii`/`idn_to_utf8`, DOM/`libxml` HTML handling | `domain`, `auth`, `account`, `mime` | Domains are stored lowercase punycode (`idna`). `mime/html.go` uses the `html` *tokenizer* only (no tree builder) to walk a composed message body, see [R3](#r3--htmlutilsbuildhtml-and-htmlutilsconverthtmltoplain). |
 | `golang.org/x/text` | PHP `mbstring`/`iconv` usage | `mime`, `l10n`, `mail` | Charset conversion, `encoding` for RFC 2047/2231. |
 | `golang.org/x/image` | GD/Imagick for thumbnails | `service` (`Raw*` thumbnails, background) | Resize/thumbnail; EXIF auto-rotate only if `labs.image_exif_auto_rotate` is on. |
 | `golang.org/x/crypto` | `sodium_*`/OpenSSL usage | `cryptox` | `chacha20poly1305` (XChaCha20, the modern PHP path), `pbkdf2`, `bcrypt`/`argon2` for the admin password hash, `sha3` if needed. |
 | `github.com/andybalholm/brotli` | `php-ext-brotli`/`ob_gzhandler` | `web` | `webmail.compress_output`; `compress/gzip` from stdlib for the gzip path. |
 | `gopkg.in/ini.v1` | `parse_ini_file`/INI writer | `config`, `plugin` | Only used as a low-level reader; the typed default table, legacy rewrites and the writer stay in-repo to keep byte layout stable. |
-| `github.com/microcosm-cc/bluemonday` | `MailSo\Base\HtmlUtils::ClearHtml` sanitising | `mime` | HTML e-mail sanitising (allow-list tuned to match current output). |
+| `github.com/microcosm-cc/bluemonday` **(not used)** | `MailSo\Base\HtmlUtils::ClearHtml` sanitising | *nothing* | **Unused.** R3 hand-rolled the `HtmlUtils::BuildHtml()` rewrite list on top of the `golang.org/x/net/html` tokenizer, because a policy based rebuild normalises tags/attributes the PHP DOM round-trip does not (it would widen the golden diff). The module stays in `go.mod` as an unused indirect until a pruning pass drops it together with its `douceur`/`gorilla/css` dependencies. |
 | `golang.org/x/oauth2` | `OAuth2\Client` | *not used yet* | Reserved: the `login-oauth2` plugin is not enabled for Go, so this stays out of `go.mod` until then. |
 
 Standard library only, deliberately: `net/http` (+ `http.ServeContent` for range requests), `encoding/json`
@@ -544,10 +544,11 @@ Each step below lists: **goal**, **references to read**, **deliverables**, **act
   (recipients validation → 303, save-to-Sent, draft deletion, MDN, DSN).
 * Done when: the raw stream handed to SMTP is byte-identical to PHP's for the same compose payload, and
   `DoSendMessage` returns the same JSON.
-* Status: the builder (`internal/mime`), the SMTP hand-off and all `filter.*` hooks are ported, but
-  `HtmlUtils::BuildHtml()`/`ConvertHtmlToPlain()` are not, so an HTML draft loses the sanitising, the
-  `data:`-URL → `cid:` extraction and the generated plain alternative — see
-  [R3](#r3--htmlutilsbuildhtml-and-htmlutilsconverthtmltoplain).
+* Status: implemented. The builder (`internal/mime`), the SMTP hand-off and all `filter.*` hooks are ported,
+  and `HtmlUtils::BuildHtml()`/`ConvertHtmlToPlain()` are ported by
+  [R3](#r3--htmlutilsbuildhtml-and-htmlutilsconverthtmltoplain) into `internal/mime/html.go` (sanitising,
+  the `data:`-URL → `cid:` extraction, the generated plain alternative and the `multipart/related`
+  assembly).
 
 #### Step 20 — Attachments and attachment actions
 * Goal: compose attachments and the attachment toolbar.
@@ -938,6 +939,28 @@ own acceptance check — and none of them may "fix" a PHP quirk.
   SMTP stream byte-identical to the PHP backend apart from the boundary and the message id; `DoSaveMessage`
   produces the same draft; the inline image is a `multipart/related` part with the same `Content-ID` and
   `Content-Disposition: inline`.
+* **Status: implemented** (`internal/mime/html.go`, `internal/mime/html_test.go`, wiring in
+  `internal/handler/messages_send.go`). Implementation notes:
+  * `BuildHTML()` walks the flattened body with `golang.org/x/net/html`'s **tokenizer**, never its tree
+    builder: the HTML5 tree builder inserts an implied `<tbody>`, re-parents misnested nodes and closes `<p>`
+    on block content, none of which libxml2's HTML4 parser does, so a tree walk would widen the diff. The
+    serialiser reproduces `htmlNodeDumpOutput()` (lowercased names, double-quoted attributes, `&`/`<`/`>`/`"`
+    escaped, `htmlIsBooleanAttr` names bare, void elements without an end tag) and drops whitespace-only text
+    nodes like `DOMDocument::$preserveWhiteSpace = false` does.
+  * `FoundParts` replaces the three by-reference PHP arrays (`Cids`, `DataURLs`, and `ContentLocationURLs`,
+    which `BuildHtml()` never fills). `dataURLID` is a package variable so the tests — and R4's masking rules —
+    can pin or neutralise `md5(microtime())`.
+  * `linkedData` is injected with `SetEscapeHTML(false)` plus a literal `/` → `\/` rewrite, matching PHP's
+    `json_encode()` *without* `JSON_UNESCAPED_SLASHES` (the main JSON envelope deliberately uses the unescaped
+    form; this call does not). Non-ASCII stays raw UTF-8 instead of PHP's `\uXXXX`, which is semantically the
+    same JSON.
+  * The plain alternative is derived from the **already hooked** HTML (`filter.message-html` runs before
+    `ConvertHtmlToPlain()`), and PHP's `$plain ?: …` is kept, so a client `plain` of `"0"` is also replaced.
+  * Deviation, noted rather than fixed: PHP iterates the *live* `DOMNodeList` of `getElementsByTagName()` while
+    removing nodes, so it drops only every other same-name sibling; this port removes all occurrences (identical
+    for the single `<script>`/`<iframe>` cases above). `ConvertHTMLToPlain()` keeps the `[\n\t]+` → `" "`
+    replacement that runs *after* the heading callback, so the `\n\n` a heading inserts is collapsed again —
+    exactly like PHP.
 
 #### R4 — PHP golden recording and wider Step 33 coverage
 
@@ -1012,8 +1035,9 @@ The same audit found these. None blocks a release; all are one-liners, deletions
   compatibility section above currently reads as if it could; say so explicitly or port the switch.
 * `go.mod` still lists `emersion/go-imap`, `go-smtp`, `go-message`, `go-sasl`, `xdg-go/scram`,
   `microcosm-cc/bluemonday`, `gopkg.in/ini.v1` and `golang.org/x/oauth2` as `// indirect` although every one of
-  them is re-implemented in-repo. Either use them (R3 may use `bluemonday`) or drop them together with the
-  matching rows of the dependency table.
+  them is re-implemented in-repo. Either use them or drop them together with the matching rows of the dependency
+  table. R3 already decided this for `bluemonday`: it is unused (see the dependency table), so the module and its
+  `douceur`/`gorilla/css` dependencies can go in the same pruning pass.
 * `internal/brotliprobe/` and `internal/domainprobe/` are empty directories left over from Steps 1 and 4 and
   should be deleted.
 * The Layout section above promises an `internal/message/` package ("Folder/Message/Identity JSON models with

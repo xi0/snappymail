@@ -8,12 +8,13 @@ package handler
 // the smtpclient.Sender wired into the dispatcher. Hook names and argument order
 // follow the PHP code.
 //
+// The HTML body is sanitised by mime.BuildHTML() (HtmlUtils::BuildHtml) and the
+// plain alternative derived by mime.ConvertHTMLToPlain(), including the
+// data: image -> cid: extraction of R3.
+//
 // Partial, by design of the step split:
 //   - PGP/S/MIME signing and encryption execution belongs to Steps 25/26; only
 //     the `signed`/`encrypted` wire shapes supplied by the frontend are rendered.
-//   - HtmlUtils::BuildHtml() (inline image extraction) and
-//     HtmlUtils::ConvertHtmlToPlain() are not ported, so the plain alternative
-//     comes from the request (`plain`) and inline data URLs are not extracted.
 //   - The read receipt identity comes from Actions\Accounts::GetIdentityByID()
 //     (step 24); without an identity provider the account e-mail/name is used.
 //   - The address book frequency counter (IncFrec) is Step 22.
@@ -21,8 +22,10 @@ package handler
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -404,13 +407,33 @@ func buildMessage(ctx *Context, account *account.Account, withDraftInfo bool) *m
 
 	message.SetAutocrypt(autocryptHeaders(ctx.GetParam("autocrypt", nil)))
 
+	// The by-reference $aFoundCids/$aFoundDataURL of buildMessage(): filled by
+	// HtmlUtils::BuildHtml() in the html branch only.
+	var foundParts mime.FoundParts
+
 	if signed := ctx.stringParam("signed", ""); "" != signed {
 		message.AddSigned(signed, ctx.stringParam("boundary", ""))
 	} else if encrypted := ctx.stringParam("encrypted", ""); "" != encrypted {
 		message.AddPGPEncrypted(encrypted)
 	} else if html := ctx.stringParam("html", ""); "" != html {
-		plain := ctx.stringParam("plain", "")
+		// HtmlUtils::BuildHtml(): sanitise the document and collect the inline
+		// images it references.
+		built, found := mime.BuildHTML(html)
+		html = built
+		foundParts = found
+
+		if linkedData := ctx.GetParam("linkedData", nil); !phpEmpty(linkedData) {
+			html = injectLinkedData(html, linkedData)
+		}
+
 		ctx.dispatcher.runHook("filter.message-html", account, message, &html)
+
+		// PHP: $sPlain = $plain ?: ConvertHtmlToPlain($sHtml), where the plain
+		// alternative is derived from the already hooked HTML.
+		plain := ctx.stringParam("plain", "")
+		if "" == plain || "0" == plain {
+			plain = mime.ConvertHTMLToPlain(html)
+		}
 		ctx.dispatcher.runHook("filter.message-plain", account, message, &plain)
 		message.AddHTML(html, plain)
 	} else {
@@ -419,7 +442,7 @@ func buildMessage(ctx *Context, account *account.Account, withDraftInfo bool) *m
 		message.AddPlain(plain)
 	}
 
-	addMessageAttachments(ctx, account, message)
+	addMessageAttachments(ctx, account, message, foundParts)
 
 	ctx.dispatcher.runHook("filter.build-message", message)
 
@@ -472,10 +495,13 @@ func buildReadReceiptMessage(ctx *Context, account *account.Account) *mime.Built
 	return message
 }
 
-// addMessageAttachments is the attachments loop of buildMessage().
-func addMessageAttachments(ctx *Context, account *account.Account, message *mime.BuiltMessage) {
+// addMessageAttachments is the attachments loop of buildMessage(), followed by
+// the $aFoundDataURL loop that turns every extracted data: image into an inline,
+// linked attachment.
+func addMessageAttachments(ctx *Context, account *account.Account, message *mime.BuiltMessage, found mime.FoundParts) {
 	raw, ok := ctx.GetParam("attachments", nil).(map[string]any)
 	if !ok || 0 == len(raw) || nil == ctx.dispatcher.files {
+		addFoundDataURLs(message, found)
 		return
 	}
 
@@ -509,15 +535,74 @@ func addMessageAttachments(ctx *Context, account *account.Account, message *mime
 		location := phpString(description["location"])
 
 		message.AddAttachment(&mime.BuildAttachment{
-			Data:            data,
-			FileName:        fileName,
-			ContentType:     contentType,
-			Inline:          inline,
-			Linked:          false, // HtmlUtils::BuildHtml() is not ported
+			Data:        data,
+			FileName:    fileName,
+			ContentType: contentType,
+			Inline:      inline,
+			// PHP: in_array(trim(trim($sCID), '<>'), $aFoundCids)
+			Linked:          found.HasCid(trimAngles(cid)),
 			ContentID:       cid,
 			ContentLocation: location,
 		})
 	}
+
+	addFoundDataURLs(message, found)
+}
+
+// dataURLRegexp is '/^data:(image\/[a-zA-Z0-9]+);base64,(.+)$/i'.
+var dataURLRegexp = regexp.MustCompile(`(?i)^data:(image/[a-zA-Z0-9]+);base64,(.+)$`)
+
+// nonAlphanumericRegexp is '/[^a-z0-9]+/i' of the generated file name.
+var nonAlphanumericRegexp = regexp.MustCompile(`(?i)[^a-z0-9]+`)
+
+// injectLinkedData is the linkedData branch of buildMessage():
+// str_replace('</head>', '<script type="application/ld+json">'.json_encode($aLinkedData).'</script></head>')
+// — note that PHP's json_encode is used without JSON_UNESCAPED_SLASHES, so "/"
+// is escaped while UTF-8 is left as is.
+func injectLinkedData(document string, linkedData any) string {
+	var buffer bytes.Buffer
+	encoder := json.NewEncoder(&buffer)
+	encoder.SetEscapeHTML(false)
+	if err := encoder.Encode(linkedData); nil != err {
+		return document
+	}
+
+	encoded := strings.ReplaceAll(strings.TrimRight(buffer.String(), "\n"), "/", `\/`)
+	return strings.Replace(document, "</head>",
+		`<script type="application/ld+json">`+encoded+`</script></head>`, 1)
+}
+
+// addFoundDataURLs is the foreach over $aFoundDataURL at the end of
+// buildMessage(): every extracted inline image becomes an Inline+Linked
+// attachment whose Content-ID is the "<hash>" the HTML points at.
+func addFoundDataURLs(message *mime.BuiltMessage, found mime.FoundParts) {
+	for _, dataURL := range found.DataURLs {
+		cid := "<" + dataURL.ContentID + ">"
+
+		match := dataURLRegexp.FindStringSubmatch(dataURL.URL)
+		if 3 > len(match) || "" == match[1] || "" == match[2] {
+			continue
+		}
+
+		raw, err := mime.Base64Decode(match[2])
+		if nil != err || 0 == len(raw) {
+			continue
+		}
+
+		message.AddAttachment(&mime.BuildAttachment{
+			Data:        []byte(raw),
+			FileName:    nonAlphanumericRegexp.ReplaceAllString(match[1], "."),
+			ContentType: match[1],
+			Inline:      true,
+			Linked:      true,
+			ContentID:   cid,
+		})
+	}
+}
+
+// trimAngles is trim(trim($sValue), '<>').
+func trimAngles(value string) string {
+	return strings.Trim(strings.TrimSpace(value), "<>")
 }
 
 // deleteMessageAttachments is Actions\Messages::deleteMessageAttachments().
